@@ -12,7 +12,7 @@ Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, l
 | Lương Thanh Tuấn | 2451052276 | Phiếu điều trị, chỉ định dịch vụ và kê thuốc; danh mục dịch vụ, thuốc theo phạm vi đã thống nhất  |
 | Lê Nhân Nghĩa    | 2451052165 | Hóa đơn, thanh toán và báo cáo doanh thu; biểu đồ và tổng hợp kết quả kiểm thử                    |
 
-- **Giảng viên hướng dẫn:** Nguyễn Trung Hậu.
+- **Giảng viên hướng dẫn:** ThS. Nguyễn Trung Hậu.
 - **Lớp / học kỳ:** DH24IT01 / Học kỳ 1 2026 - 2027.
 
 ## Công nghệ
