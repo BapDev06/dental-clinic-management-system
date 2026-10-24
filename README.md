@@ -6,11 +6,11 @@ Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, l
 
 ## Thành viên nhóm
 
-| Họ và tên        | MSSV       | Phụ trách   |
-| ---------------- | ---------- | ----------- |
-| Ngô Nhật Tuấn    | 2451052277 | Cần bổ sung |
-| Lương Thanh Tuấn | 2451052276 | Cần bổ sung |
-| Lê Nhân Nghĩa    | 2451052165 | Cần bổ sung |
+| Họ và tên        | MSSV       | Phụ trách                                                                                         |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| Ngô Nhật Tuấn    | 2451052277 | Điều phối, quản lý yêu cầu và tích hợp; đăng nhập, phân quyền; đặt lịch khám và quản lý bệnh nhân |
+| Lương Thanh Tuấn | 2451052276 | Phiếu điều trị, chỉ định dịch vụ và kê thuốc; danh mục dịch vụ, thuốc theo phạm vi đã thống nhất  |
+| Lê Nhân Nghĩa    | 2451052165 | Hóa đơn, thanh toán và báo cáo doanh thu; biểu đồ và tổng hợp kết quả kiểm thử                    |
 
 - **Giảng viên hướng dẫn:** Nguyễn Trung Hậu.
 - **Lớp / học kỳ:** DH24IT01 / Học kỳ 1 2026 - 2027.
