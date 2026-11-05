@@ -2,7 +2,7 @@
 
 **Dental Clinic Management System** · Đề tài 8 · Môn Công nghệ phần mềm
 
-Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, lập hóa đơn và báo cáo doanh thu. Dự án sử dụng **Python Flask và MySQL** theo yêu cầu học phần.
+Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, lập hóa đơn và báo cáo doanh thu. Dự án sử dụng **Python Flask và MySQL**.
 
 ## Thành viên nhóm
 
@@ -12,7 +12,7 @@ Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, l
 | Lương Thanh Tuấn | 2451052276 | Bệnh nhân, thông tin bác sĩ, đặt lịch, hóa đơn và thanh toán |
 | Lê Nhân Nghĩa | 2451052165 | Phiếu điều trị, chỉ định dịch vụ, danh mục thuốc và kê thuốc |
 
-Mỗi thành viên phụ trách phân tích, thiết kế, lập trình, kiểm thử và viết tài liệu phần mình.
+Mỗi thành viên phụ trách phân tích, thiết kế, lập trình, kiểm thử và viết tài liệu.
 
 - **Giảng viên hướng dẫn:** ThS. Nguyễn Trung Hậu.
 - **Lớp / học kỳ:** DH24IT01 / Học kỳ 1 2026–2027.
@@ -40,10 +40,10 @@ Các phiên bản thư viện được ghi trong [`requirements.txt`](requiremen
 
 ## Tiến độ
 
-Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng. Danh sách chức năng trên là phạm vi phát triển, chưa phải các chức năng đã hoàn thành.
+Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng.
 
 - [x] Tạo repository và tài liệu làm việc chung.
-- [x] Khởi tạo khung Flask, tạo CSDL trống và kiểm tra kết nối MySQL trên máy Nhật Tuấn.
+- [x] Khởi tạo khung Flask, tạo CSDL trống và kiểm tra kết nối MySQL.
 - [ ] Xác nhận môi trường chạy được trên cả ba máy.
 - [ ] Chốt yêu cầu, quy định nghiệp vụ, Use Case và bốn đặc tả chính.
 - [ ] Hoàn thiện Sequence, Activity, sơ đồ lớp và lược đồ CSDL quan hệ.
@@ -67,7 +67,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 
 ## Cài đặt và chạy
 
-Hướng dẫn cho **Windows và PowerShell trong VS Code**. Cần cài Git, Python và MySQL Server; dùng MySQL Workbench để chạy SQL. Mỗi thành viên có CSDL riêng trên máy mình.
+Hướng dẫn cho **Windows và PowerShell trong VS Code**. Cần cài Git, Python và MySQL Server; dùng MySQL Workbench để chạy SQL.
 
 ### 1. Lấy mã nguồn
 
@@ -86,8 +86,6 @@ git fetch origin
 git switch chore/flask-setup
 git pull --ff-only origin chore/flask-setup
 ```
-
-Branch `chore/flask-setup` dùng để kiểm tra khung Flask trước khi merge. Sau khi nhóm merge và thống nhất sử dụng `main`, thay tên branch trên bằng `main`. Không clone thêm bên trong một bản dự án đã có.
 
 ### 2. Tạo môi trường và cài thư viện
 
@@ -171,4 +169,4 @@ Không cần tạo lại môi trường hay database. Khi `requirements.txt` tha
 - Commit rõ nội dung, ví dụ `docs: update setup guide`, `feat: add appointment booking`.
 - Không commit `.env`, mật khẩu, khóa API hoặc `.venv/`.
 
-Dự án phục vụ học tập. Đề bài và hướng dẫn của giảng viên là căn cứ triển khai.
+Dự án phục vụ học tập.
