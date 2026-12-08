@@ -44,10 +44,10 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 
 - [x] Tạo repository và tài liệu làm việc chung.
 - [x] Khởi tạo khung Flask, tạo CSDL trống và kiểm tra kết nối MySQL.
-- [ ] Xác nhận môi trường chạy được trên cả ba máy.
-- [ ] Chốt yêu cầu, quy định nghiệp vụ, Use Case và bốn đặc tả chính.
-- [ ] Hoàn thiện Sequence, Activity, sơ đồ lớp và lược đồ CSDL quan hệ.
-- [ ] Thiết kế mockup và mô tả xử lý màn hình.
+- [x] Xác nhận môi trường chạy được trên cả ba máy.
+- [x] Chốt yêu cầu, quy định nghiệp vụ, Use Case và bốn đặc tả chính.
+- [x] Hoàn thiện Sequence, Activity, sơ đồ lớp và lược đồ CSDL quan hệ.
+- [x] Thiết kế mockup và mô tả xử lý màn hình.
 - [ ] Lập trình chức năng, tạo dữ liệu mẫu và kiểm thử tích hợp.
 - [ ] Hoàn thiện báo cáo, slide và demo.
 
@@ -60,10 +60,6 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | [`docs/`](docs/) | Phân tích yêu cầu và tài liệu làm việc nhóm. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 | [`.env.example`](.env.example) | Mẫu cấu hình kết nối MySQL. |
-
-- [Phân tích yêu cầu](docs/phan-tich-yeu-cau.docx)
-- [Hướng dẫn chạy Flask và MySQL chi tiết](docs/huong-dan-chay-flask-mysql-cho-thanh-vien.docx)
-- [Theo dõi tiến độ buổi offline 03/11/2026](docs/theo-doi-offline-nha-khoa-03-11-2026.xlsx)
 
 ### Thư mục phát triển
 
