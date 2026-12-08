@@ -1,82 +1,38 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đăng nhập - Nha Khoa TNT</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body>
-  <section class="vh-100 bg-white">
-    <div class="container py-5 h-100">
-      <div class="row d-flex justify-content-center align-items-center h-100">
-        <div class="col-12 col-md-8 col-lg-6 col-xl-5">
-          <div class="card border border-dark rounded-0 shadow-none">
-            <div class="card-body p-4 p-md-5">
+{# app/templates/Authentication/login.html — Trang đăng nhập, nhận vai trò, tên tài khoản và mật khẩu. -#}
 
-              <!-- Logo & Tên phòng khám dùng thẻ img thay cho icon -->
-              <div class="d-flex align-items-center mb-4">
-                <h4 class="fw-bold mb-0 me-0" style="color: #1e2532;">Nha Khoa TNT</h4>
-                <img src="https://tse4.mm.bing.net/th/id/OIP.4j0EyQwPPjoJkQjnZzbZ5AHaHa?r=0&rs=1&pid=ImgDetMain&o=7&rm=3" alt="Tooth icon" style="height: 38px; width: auto;" />
-              </div>
+{% extends "layout/base_auth.html" %}
 
-              <!-- Tiêu đề -->
-              <div class="text-center mb-4">
-                <h2 class="fw-bold mb-1" style="color: #1e2532;">Đăng nhập</h2>
-                <p class="text-muted small">Chào mừng đến với hệ thống nha khoa</p>
-              </div>
+{% block title %}Đăng nhập{% endblock %}
+{% block heading %}Đăng nhập{% endblock %}
 
-              <!-- Form gửi dữ liệu -->
-              {% if err_msg %}
-              <div class="alert alert-danger" role="alert">{{ err_msg }}</div>
-              {% endif %}
-              <form class="mx-auto" style="max-width: 320px;" method="POST" action="{{ url_for('auth.login_my_user') }}">
-                {% if csrf_token %}
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                {% endif %}
-
-                <!-- Dropdown chọn vai trò -->
-                <div class="mb-3">
-                  <select name="role" class="form-select border-dark rounded-2 py-2" aria-label="Chọn vai trò" style="font-size: 0.9rem;" required>
-                    <option value="" selected disabled>Chọn vai trò</option>
-                    <option value="benh-nhan">Bệnh nhân</option>
-                    <option value="bac-si">Bác sĩ</option>
-                    <option value="thu-ngan">Thu ngân</option>
-                    <option value="quan-ly">Quản lý</option>
-                  </select>
-                </div>
-
-                <!-- Tài khoản -->
-                <div class="mb-3 text-start">
-                  <label for="username" class="form-label fw-semibold small mb-1" style="color: #1e2532;">Tài khoản</label>
-                  <input type="text" id="username" name="username" class="form-control border-dark rounded-2 py-2" placeholder="Nhập tên tài khoản" style="font-size: 0.9rem;" required />
-                </div>
-
-                <!-- Mật khẩu -->
-                <div class="mb-4 text-start">
-                  <label for="password" class="form-label fw-semibold small mb-1" style="color: #1e2532;">Mật khẩu</label>
-                  <input type="password" id="password" name="password" class="form-control border-dark rounded-2 py-2" placeholder="Nhập mật khẩu" style="font-size: 0.9rem;" required />
-                </div>
-
-                <!-- Nút Đăng nhập -->
-                <div class="d-grid mb-3">
-                  <button class="btn text-white fw-semibold py-2 rounded-2" type="submit" style="background-color: #1e2532;">
-                    Đăng nhập
-                  </button>
-                </div>
-
-                <!-- Link Đăng ký -->
-                <div class="text-center">
-                  <a href="/register" class="text-decoration-underline fst-italic small" style="color: #1e2532;">Đăng ký</a>
-                </div>
-
-              </form>
-
-            </div>
-          </div>
-        </div>
-      </div>
+{% block content %}
+<form method="post" action="{{ url_for('auth.login_my_user') }}">
+    {% if csrf_token %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% endif %}
+    <div class="mb-3">
+        <label for="role" class="form-label">Vai trò</label>
+        <select id="role" name="role" class="form-select border-dark" required>
+            <option value="" selected disabled>Chọn vai trò</option>
+            <option value="benh-nhan">Bệnh nhân</option>
+            <option value="bac-si">Bác sĩ</option>
+            <option value="thu-ngan">Thu ngân</option>
+            <option value="quan-ly">Quản lý</option>
+        </select>
     </div>
-  </section>
-</body>
-</html>
+    <div class="mb-3">
+        <label for="username" class="form-label">Tài khoản</label>
+        <input id="username" name="username" class="form-control border-dark"
+               maxlength="50" autocomplete="username" required>
+    </div>
+    <div class="mb-4">
+        <label for="password" class="form-label">Mật khẩu</label>
+        <input type="password" id="password" name="password" class="form-control border-dark"
+               autocomplete="current-password" required>
+    </div>
+    <div class="d-grid mb-3">
+        <button class="btn btn-dark" type="submit">Đăng nhập</button>
+    </div>
+    <p class="text-center mb-0"><a href="{{ url_for('auth.register_my_user') }}">Đăng ký</a></p>
+</form>
+{% endblock %}

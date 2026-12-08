@@ -1,3 +1,5 @@
+"""app/extensions.py — Khai báo các đối tượng SQLAlchemy và Flask-Login dùng chung trong ứng dụng."""
+
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
 

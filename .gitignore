@@ -1,3 +1,5 @@
+# .gitignore — Khai báo các file và thư mục Git cần bỏ qua trong dự án.
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

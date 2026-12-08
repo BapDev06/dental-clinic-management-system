@@ -1,3 +1,6 @@
+"""app/routes/doctor.py — Kiểm tra quyền bác sĩ, hiển thị lịch, gọi khám và mở phiếu điều trị."""
+"""Code by: Ngo Nhat Tuan"""
+
 from hmac import compare_digest
 from secrets import token_urlsafe
 

@@ -1,12 +1,22 @@
-from werkzeug.security import check_password_hash
+"""app/dao.py — Truy vấn tài khoản, đăng ký bệnh nhân và quản lý lịch khám bằng SQLAlchemy."""
+"""Code by: Ngo Nhat Tuan"""
+
+from uuid import uuid4
+
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
 from .models.account import Account
 from .models.appointments import Appointment, ClinicService, Doctor, Employee, Patient
 
 
+def load_account_by_username(username):
+    return db.session.scalar(db.select(Account).where(Account.username == username))
+
+
+"""Tìm kiếm tài khoản theo tên đăng nhập và xác thực mật khẩu. Nếu tài khoản tồn tại và mật khẩu đúng, trả về đối tượng Account; ngược lại, trả về None."""
 def authenticate_account(username, password):
-    account = db.session.scalar(db.select(Account).where(Account.username == username))
+    account = load_account_by_username(username)
     if account:
         try:
             if check_password_hash(account.password_hash, password):
@@ -14,6 +24,22 @@ def authenticate_account(username, password):
         except ValueError:
             return None
     return None
+
+
+def register_patient_account(full_name, username, password):
+    patient_id = f"BN{uuid4().hex[:16].upper()}"
+    patient = Patient(id=patient_id, name=full_name)
+    account = Account(
+        id=f"TK{patient_id}",
+        username=username,
+        password_hash=generate_password_hash(password),
+        role="BENH_NHAN",
+        patient_id=patient_id,
+    )
+    db.session.add(patient)
+    db.session.flush()
+    db.session.add(account)
+    db.session.commit()
 
 
 def load_doctor_name(doctor_id):

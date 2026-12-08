@@ -1,3 +1,5 @@
+{# app/templates/layout/doctor.html — Bố cục dùng chung cho các màn hình bác sĩ, gồm điều hướng và tên bác sĩ. -#}
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -9,7 +11,11 @@
 <body class="d-flex flex-column min-vh-100">
     <header class="border-bottom">
         <div class="container-fluid px-3 px-lg-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <span class="fw-bold">Nha Khoa TNT</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold">Nha Khoa TNT</span>
+                <img src="{{ url_for('static', filename='images/icons8-tooth-100.png') }}"
+                     alt="" width="32" height="32">
+            </div>
             {% block navigation %}{% endblock %}
             <span class="fw-semibold">
                 Bác sĩ{% if doctor_name %} · {{ doctor_name }}{% endif %}
@@ -22,7 +28,11 @@
     </main>
 
     <footer class="border-top px-3 px-lg-4 py-3">
-        <small class="text-body-secondary">Nha Khoa TNT</small>
+        <div class="d-flex align-items-center gap-2">
+            <small class="fw-semibold">Nha Khoa TNT</small>
+            <img src="{{ url_for('static', filename='images/icons8-tooth-100.png') }}"
+                 alt="" width="28" height="28">
+        </div>
     </footer>
 </body>
 </html>

@@ -1,3 +1,5 @@
+"""app/__init__.py — Khởi tạo Flask, nạp cấu hình MySQL, đăng ký các Blueprint và lệnh check-db."""
+
 import os
 from pathlib import Path
 
