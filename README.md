@@ -55,7 +55,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 
 | Đường dẫn | Nội dung |
 | --- | --- |
-| [`DentalClinicApp`](DentalClinicApp/) | Khung ứng dụng Flask; giao diện và tài nguyên tĩnh sẽ được bổ sung. |
+| [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
 | [`database/init.sql`](database/init.sql) | Script tạo CSDL trống trên từng máy. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
@@ -65,11 +65,11 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 
 | Thư mục | Lưu gì và dùng để làm gì |
 | --- | --- |
-| [`DentalClinicApp`](DentalClinicApp/models/) | Model SQLAlchemy ánh xạ bảng và quan hệ trong MySQL, chẳng hạn bệnh nhân, lịch khám, phiếu điều trị và hóa đơn. |
-| [`DentalClinicApp`](DentalClinicApp/routes/) | Các Flask Blueprint theo chức năng. Route nhận yêu cầu, kiểm tra quyền truy cập, gọi phần xử lý nghiệp vụ và trả về trang hoặc phản hồi. |
-| [`DentalClinicApp`](DentalClinicApp/services/) | Logic nghiệp vụ và tích hợp dùng từ các route, chẳng hạn kiểm tra trùng lịch, giới hạn 5 lịch mỗi bác sĩ mỗi ngày, tính tiền hóa đơn và gửi xác nhận đặt lịch qua Email/SMS. |
-| [`DentalClinicApp`](DentalClinicApp/templates/) | Mẫu HTML/Jinja mà Flask dùng để hiển thị website. Các màn hình danh sách khám, quản lý lịch và tra cứu lịch có thể đặt trong nhóm lịch khám, còn phiếu điều trị có nhóm riêng. |
-| [`DentalClinicApp`](DentalClinicApp/static/) | CSS, JavaScript và ảnh được phục vụ trực tiếp cho trình duyệt. |
+| [`app/models/`](app/models/) | Model SQLAlchemy ánh xạ bảng và quan hệ trong MySQL, chẳng hạn bệnh nhân, lịch khám, phiếu điều trị và hóa đơn. |
+| [`app/routes/`](app/routes/) | Các Flask Blueprint theo chức năng. Route nhận yêu cầu, kiểm tra quyền truy cập, gọi phần xử lý nghiệp vụ và trả về trang hoặc phản hồi. |
+| [`app/services/`](app/services/) | Logic nghiệp vụ và tích hợp dùng từ các route, chẳng hạn kiểm tra trùng lịch, giới hạn 5 lịch mỗi bác sĩ mỗi ngày, tính tiền hóa đơn và gửi xác nhận đặt lịch qua Email/SMS. |
+| [`app/templates/`](app/templates/) | Mẫu HTML/Jinja mà Flask dùng để hiển thị website. Các màn hình danh sách khám, quản lý lịch và tra cứu lịch có thể đặt trong nhóm lịch khám, còn phiếu điều trị có nhóm riêng. |
+| [`app/static/`](app/static/) | CSS, JavaScript và ảnh được phục vụ trực tiếp cho trình duyệt. |
 | [`docs/mockups/`](docs/mockups/) | Bản thiết kế giao diện và mô tả xử lý từng màn hình để đưa vào báo cáo, gồm thao tác của người dùng, dữ liệu cần kiểm tra và cách hiển thị kết quả hoặc lỗi. |
 | [`tests/`](tests/) | Mã kiểm thử chức năng và kiểm thử tích hợp, chẳng hạn đặt lịch trùng giờ, từ chối thuốc quá hạn và kiểm tra số tiền trên hóa đơn. |
 
@@ -157,7 +157,7 @@ Kết quả mong đợi: `Kết nối MySQL thành công: 1`.
 python -m flask --app app run --debug
 ```
 
-Mở **http://127.0.0.1:5000** trên máy đang chạy. Trang chủ hiện thông báo ứng dụng đang chạy. Giữ terminal mở; nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
+Mở **http://127.0.0.1:5000** trên máy đang chạy để xem trang đăng nhập. Giữ terminal mở và nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
 
 ### 6. Chạy lại vào những lần sau
 
