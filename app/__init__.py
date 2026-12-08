@@ -6,8 +6,9 @@ from dotenv import load_dotenv
 from flask import Flask
 from sqlalchemy import URL, text
 
-from .extensions import db
+from .extensions import db, login_manager
 from .routes.auth import auth
+from .routes.doctor import doctor
 
 
 def create_app():
@@ -26,9 +27,12 @@ def create_app():
     )
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
+    login_manager.init_app(app)
     app.register_blueprint(auth)
+    app.register_blueprint(doctor)
 
     @app.cli.command("check-db")
     def check_db():

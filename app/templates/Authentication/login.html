@@ -27,7 +27,13 @@
               </div>
 
               <!-- Form gửi dữ liệu -->
-              <form class="mx-auto" style="max-width: 320px;" method="POST">
+              {% if err_msg %}
+              <div class="alert alert-danger" role="alert">{{ err_msg }}</div>
+              {% endif %}
+              <form class="mx-auto" style="max-width: 320px;" method="POST" action="{{ url_for('auth.login_my_user') }}">
+                {% if csrf_token %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                {% endif %}
 
                 <!-- Dropdown chọn vai trò -->
                 <div class="mb-3">

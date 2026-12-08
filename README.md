@@ -133,7 +133,10 @@ DB_PORT=3306
 DB_NAME=dental_clinic_db
 DB_USER=root
 DB_PASSWORD="MAT_KHAU_MYSQL_CUA_BAN"
+SECRET_KEY=
 ```
+
+Đặt `SECRET_KEY` thành một giá trị ngẫu nhiên riêng cho máy để Flask ký phiên đăng nhập. Có thể tạo giá trị bằng `python -c "import secrets; print(secrets.token_hex(32))"` và lưu trong `.env`.
 
 Thay mật khẩu mẫu; sửa tài khoản hoặc port nếu máy dùng cấu hình khác. File `.env` nằm cùng cấp `requirements.txt` và không được commit.
 

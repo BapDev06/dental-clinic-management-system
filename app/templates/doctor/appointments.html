@@ -1,0 +1,68 @@
+{% extends "layout/doctor.html" %}
+
+{% block title %}Danh sách chờ khám{% endblock %}
+
+{% block navigation %}
+<nav aria-label="Chức năng bác sĩ">
+    <ul class="nav nav-underline">
+        <li class="nav-item"><span class="nav-link active" aria-current="page">Danh sách chờ khám</span></li>
+        <li class="nav-item"><span class="nav-link disabled">Phiếu điều trị</span></li>
+        <li class="nav-item"><span class="nav-link disabled">Phiếu kê thuốc</span></li>
+    </ul>
+</nav>
+{% endblock %}
+
+{% block content %}
+<h1 class="h5 mb-3" id="appointment-list-title">Danh sách chờ khám</h1>
+<div class="table-responsive border rounded">
+    <table class="table table-hover align-middle mb-0" aria-labelledby="appointment-list-title">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">Mã lịch</th>
+                <th scope="col">Họ và tên</th>
+                <th scope="col">Ngày khám</th>
+                <th scope="col">Giờ khám</th>
+                <th scope="col">Dịch vụ</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for appointment in appointments %}
+            <tr>
+                <th scope="row">{{ appointment.code }}</th>
+                <td>{{ appointment.patient_name }}</td>
+                <td class="text-nowrap">{{ appointment.date.strftime("%d/%m/%Y") }}</td>
+                <td>{{ appointment.time.strftime("%H:%M") }}</td>
+                <td>{{ appointment.service_name }}</td>
+                <td class="text-nowrap">Chờ khám</td>
+                <td>
+                    <form method="post" action="{{ url_for('doctor.call_appointment', appointment_id=appointment.code) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-dark btn-sm text-nowrap">Gọi khám</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center text-body-secondary py-4">Hiện chưa có lịch chờ khám.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if in_progress_appointments %}
+<section class="mt-4" aria-labelledby="in-progress-title">
+    <h2 class="h5 mb-3" id="in-progress-title">Ca đang khám</h2>
+    <ul class="list-group">
+        {% for appointment in in_progress_appointments %}
+        <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{{ appointment.code }} · {{ appointment.patient_name }}</span>
+            <a class="btn btn-outline-dark btn-sm"
+               href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Mở phiếu điều trị</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endblock %}
