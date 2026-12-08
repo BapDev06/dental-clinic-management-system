@@ -56,7 +56,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | Đường dẫn | Nội dung |
 | --- | --- |
 | [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
-| [`database/init.sql`](database/init.sql) | Script tạo CSDL trống trên từng máy. |
+| [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 | [`.env.example`](.env.example) | Mẫu cấu hình kết nối MySQL. |
@@ -115,15 +115,7 @@ Khi đó, thay `python` trong các lệnh chạy bên dưới bằng `.\.venv\Sc
 
 ### 3. Tạo CSDL MySQL
 
-Mở kết nối MySQL local trong **MySQL Workbench**, mở file `database/init.sql` và chạy bằng nút tia sét. Hoặc chạy đoạn SQL sau trong SQL Editor:
-
-```sql
-CREATE DATABASE IF NOT EXISTS dental_clinic_db
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
-```
-
-Hiện tại script chỉ tạo database trống, chưa tạo bảng nghiệp vụ hay dữ liệu mẫu. Git không đồng bộ dữ liệu MySQL giữa các máy.
+Khi cài đặt lần đầu, mở kết nối MySQL local trong **MySQL Workbench** rồi chạy file `database/schema_nha_khoa.sql` để tạo CSDL `dental_clinic_db` và 15 bảng nghiệp vụ. Nếu CSDL đã có đủ bảng, bỏ qua bước này. Dữ liệu MySQL được lưu riêng trên từng máy.
 
 ### 4. Cấu hình môi trường
 
