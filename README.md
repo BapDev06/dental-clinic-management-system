@@ -57,7 +57,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | --- | --- |
 | [`app/`](app/) | Khung ứng dụng Flask; giao diện và tài nguyên tĩnh sẽ được bổ sung. |
 | [`database/init.sql`](database/init.sql) | Script tạo CSDL trống trên từng máy. |
-| [`docs/`](docs/) | Phân tích yêu cầu và tài liệu làm việc nhóm. |
+| [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 | [`.env.example`](.env.example) | Mẫu cấu hình kết nối MySQL. |
 
@@ -169,7 +169,7 @@ python -m flask --app app check-db
 python -m flask --app app run --debug
 ```
 
-Không cần tạo lại môi trường hay database. Khi `requirements.txt` thay đổi, chạy lại lệnh cài thư viện. Xem tài liệu hướng dẫn chi tiết trong `docs/` nếu gặp lỗi.
+Không cần tạo lại môi trường hay database. Khi `requirements.txt` thay đổi, chạy lại lệnh cài thư viện.
 
 ## Làm việc nhóm
 
