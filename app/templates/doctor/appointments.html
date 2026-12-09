@@ -8,8 +8,13 @@
 <nav aria-label="Chức năng bác sĩ">
     <ul class="nav nav-underline">
         <li class="nav-item"><span class="nav-link active" aria-current="page">Danh sách chờ khám</span></li>
+        {% if completed_appointments %}
+        <li class="nav-item"><a class="nav-link" href="#completed-appointments">Phiếu điều trị</a></li>
+        <li class="nav-item"><a class="nav-link" href="#completed-appointments">Phiếu kê thuốc</a></li>
+        {% else %}
         <li class="nav-item"><span class="nav-link disabled">Phiếu điều trị</span></li>
         <li class="nav-item"><span class="nav-link disabled">Phiếu kê thuốc</span></li>
+        {% endif %}
     </ul>
 </nav>
 {% endblock %}
@@ -62,6 +67,25 @@
             <span>{{ appointment.code }} · {{ appointment.patient_name }}</span>
             <a class="btn btn-outline-dark btn-sm"
                href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Mở phiếu điều trị</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% if completed_appointments %}
+{# Các phiếu đã lưu vẫn mở được sau khi bác sĩ quay về danh sách khám. #}
+<section class="mt-4" id="completed-appointments" aria-labelledby="completed-appointments-title">
+    <h2 class="h5 mb-3" id="completed-appointments-title">Phiếu điều trị đã lưu</h2>
+    <ul class="list-group">
+        {% for appointment in completed_appointments %}
+        <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{{ appointment.code }} · {{ appointment.patient_name }} · {{ appointment.date.strftime("%d/%m/%Y") }}</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-dark btn-sm"
+                   href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Phiếu điều trị</a>
+                <a class="btn btn-outline-dark btn-sm"
+                   href="{{ url_for('doctor.prescription', appointment_id=appointment.code) }}">Phiếu kê thuốc</a>
+            </div>
         </li>
         {% endfor %}
     </ul>

@@ -1,0 +1,204 @@
+{# Màn hình kê thuốc, tra cứu danh mục và xem đơn thuốc đã lưu. -#}
+
+{% extends "layout/doctor.html" %}
+
+{% macro medication_row(row) %}
+<fieldset class="rx-medication" data-medication-row>
+    <legend class="visually-hidden">Chi tiết thuốc</legend>
+    <div class="rx-fields">
+        <label>
+            <span>Tên thuốc</span>
+            <select name="medication_id" class="form-select" required>
+                <option value="">Chọn thuốc</option>
+                {% set known_ids = medications | map(attribute=0) | map(attribute="id") | list %}
+                {% if row.medication_id and row.medication_id not in known_ids %}
+                <option value="{{ row.medication_id }}" disabled selected>{{ row.medication_id }} · không còn trong danh mục</option>
+                {% endif %}
+                {% for medication, reason in medications %}
+                <option value="{{ medication.id }}"{% if row.medication_id == medication.id %} selected{% endif %}
+                        {% if reason %} disabled{% endif %}>
+                    {{ medication.name }}{% if reason %} · {{ reason }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            <span>Liều dùng</span>
+            <input type="number" name="dose" class="form-control" min="1" step="1" max="2147483647"
+                   value="{{ row.dose }}" required>
+        </label>
+        <label>
+            <span>Đơn vị liều dùng</span>
+            <input name="dose_unit" class="form-control" maxlength="30" value="{{ row.dose_unit }}" required>
+        </label>
+        <label>
+            <span>Số ngày</span>
+            <input type="number" name="days" class="form-control" min="1" step="1" max="2147483647"
+                   value="{{ row.days }}" required>
+        </label>
+        <label>
+            <span>Số lượng cấp</span>
+            <input type="number" name="quantity" class="form-control" min="1" step="1" max="2147483647"
+                   value="{{ row.quantity }}" required>
+        </label>
+    </div>
+    <button type="button" class="btn rx-text-button rx-remove" data-remove-medication>Xóa dòng</button>
+</fieldset>
+{% endmacro %}
+
+{% block title %}Phiếu kê thuốc{% endblock %}
+{% block body_class %} prescription-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/prescription.css') }}">
+{% endblock %}
+
+{% block navigation %}
+<nav aria-label="Chức năng bác sĩ">
+    <ul class="nav nav-underline">
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('doctor.appointments') }}">Danh sách chờ khám</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Phiếu điều trị</a></li>
+        <li class="nav-item"><span class="nav-link active" aria-current="page">Phiếu kê thuốc</span></li>
+    </ul>
+</nav>
+{% endblock %}
+
+{% block content %}
+<p class="rx-role">Bác sĩ</p>
+<h1 class="rx-page-title">Kê đơn thuốc{% if saved_prescription %} — {{ saved_prescription.id }}{% endif %}</h1>
+<div class="rx-content">
+
+{# 1. Chia hồ sơ thành thông tin bệnh nhân, lần khám và kết quả điều trị như mockup. #}
+<section class="rx-patient" aria-labelledby="prescription-patient-title">
+    <h2 class="rx-heading" id="prescription-patient-title">Hồ sơ bệnh nhân</h2>
+    <div class="rx-patient-grid">
+        <dl class="rx-profile">
+            <div><dt>Họ và tên</dt><dd>{{ appointment.patient_name }}</dd></div>
+            <div><dt>Ngày sinh</dt><dd>{{ appointment.patient_birth_date.strftime("%d/%m/%Y") if appointment.patient_birth_date else "Chưa có" }}</dd></div>
+            <div><dt>Giới tính</dt><dd>{{ appointment.patient_gender or "Chưa có" }}</dd></div>
+            <div class="rx-profile-code"><dt>Mã bệnh nhân</dt><dd>{{ appointment.patient_id }}</dd></div>
+        </dl>
+        <dl class="rx-profile">
+            <div><dt>Ngày khám</dt><dd>{{ appointment.date.strftime("%d/%m/%Y") }}</dd></div>
+            <div><dt>Giờ khám</dt><dd>{{ appointment.time.strftime("%H:%M") }}</dd></div>
+            <div><dt>Bác sĩ</dt><dd>{{ doctor_name }}</dd></div>
+            <div><dt>Dịch vụ</dt><dd>{{ appointment.service_name }}</dd></div>
+            <div class="rx-profile-code"><dt>Mã lịch khám</dt><dd>{{ appointment.code }}</dd></div>
+        </dl>
+        <dl class="rx-profile">
+            <div><dt>Chẩn đoán</dt><dd>{{ treatment.diagnosis or "Chưa có" }}</dd></div>
+            <div><dt>Hướng điều trị</dt><dd>{{ treatment.plan or "Chưa có" }}</dd></div>
+            <div><dt>Ghi chú</dt><dd>{{ treatment.notes or "Chưa có" }}</dd></div>
+            <div class="rx-profile-code"><dt>Mã phiếu điều trị</dt><dd>{{ treatment.id }}</dd></div>
+        </dl>
+    </div>
+</section>
+
+{% if saved_prescription %}
+{# 2. Đơn đã lưu hiển thị đơn giá ghi trong chi tiết đơn thuốc. #}
+<section aria-labelledby="saved-prescription-title">
+    <h2 class="rx-divider" id="saved-prescription-title">Đơn đã lưu · {{ saved_prescription.prescribed_on.strftime("%d/%m/%Y") }}</h2>
+        <div class="table-responsive rx-table-frame">
+            <table class="table align-middle rx-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Thuốc</th>
+                        <th scope="col">Liều dùng</th>
+                        <th scope="col">Số ngày</th>
+                        <th scope="col">Số lượng cấp</th>
+                        <th scope="col">Đơn giá áp dụng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in details %}
+                    <tr>
+                        <td>{{ item.name }}</td>
+                        <td>{{ item.dose }} {{ item.dose_unit or "" }}</td>
+                        <td>{{ item.days }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ format_price(item.unit_price) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="fw-semibold mt-3 mb-1">Lời dặn</p>
+        <p class="mb-0 rx-instructions">{{ saved_prescription.instructions or "Chưa có lời dặn." }}</p>
+</section>
+{% else %}
+{# 3. Dùng lại dữ liệu từ form khi Flask từ chối hoặc chưa lưu được. #}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+<form method="post" action="{{ url_for('doctor.save_prescription', appointment_id=appointment.code) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section aria-labelledby="medications-form-title">
+        <h2 class="rx-divider" id="medications-form-title">Kê thuốc</h2>
+        <div class="rx-form-body">
+            <div data-prescription-rows>
+                {% for row in rows %}
+                {{ medication_row(row) }}
+                {% endfor %}
+            </div>
+            <template data-prescription-row-template>{{ medication_row({}) }}</template>
+            <label class="rx-notes" for="instructions">
+                <span>Lời dặn</span>
+                <textarea id="instructions" name="instructions" class="form-control" rows="1">{{ instructions }}</textarea>
+            </label>
+        </div>
+    </section>
+    <div class="rx-actions">
+        <button type="submit" class="btn rx-primary"><span aria-hidden="true">✓</span> Lưu phiếu kê thuốc</button>
+        <button type="button" class="btn rx-secondary" data-add-medication>Thêm dòng thuốc</button>
+        <a class="btn rx-text-button" data-cancel-prescription
+           href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Hủy</a>
+    </div>
+</form>
+
+{# 4. Liệt kê cả thuốc hết hạn để tra cứu, chỉ thuốc hợp lệ có nút Chọn. #}
+<section class="rx-catalog" aria-labelledby="medication-catalog-title">
+    <div class="rx-catalog-heading">
+        <h2 class="rx-heading" id="medication-catalog-title">Danh sách thuốc</h2>
+        <label for="medication-search" class="visually-hidden">Tìm theo mã hoặc tên thuốc</label>
+        <input type="search" id="medication-search" class="form-control rx-search" placeholder="Tìm thuốc" data-medication-search>
+    </div>
+        <div class="table-responsive rx-table-frame">
+            <table class="table align-middle rx-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã thuốc</th>
+                        <th scope="col">Tên thuốc</th>
+                        <th scope="col">Đơn vị tính</th>
+                        <th scope="col">Đơn giá</th>
+                        <th scope="col">Hạn sử dụng</th>
+                        <th scope="col">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for medication, reason in medications %}
+                    <tr data-medication-catalog-row data-search="{{ medication.id }} {{ medication.name }}">
+                        <td>{{ medication.id }}</td>
+                        <td>{{ medication.name }}</td>
+                        <td>{{ medication.unit or "—" }}</td>
+                        <td class="text-nowrap">{{ format_price(medication.price) }}</td>
+                        <td>{{ medication.expires_on.strftime("%d/%m/%Y") if medication.expires_on else "Chưa có" }}</td>
+                        <td>
+                            {% if reason %}
+                            <span class="text-body-secondary">{{ reason }}</span>
+                            {% else %}
+                            <button type="button" class="btn btn-outline-dark btn-sm"
+                                    data-pick-medication="{{ medication.id }}" aria-label="Chọn {{ medication.name }}">Chọn</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="mb-0 mt-2 text-body-secondary" data-no-medications role="status"{% if medications %} hidden{% endif %}>
+            Không tìm thấy thuốc phù hợp.
+        </p>
+</section>
+<script src="{{ url_for('static', filename='js/prescription.js') }}" defer></script>
+{% endif %}
+</div>
+{% endblock %}

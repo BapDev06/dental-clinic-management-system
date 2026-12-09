@@ -1,4 +1,4 @@
-{# app/templates/doctor/treatment.html — Hiển thị thông tin lần khám của bệnh nhân trên màn hình Phiếu điều trị. -#}
+{# app/templates/doctor/treatment.html — Nhập kết quả khám, chọn dịch vụ và xem phiếu đã lưu. -#}
 
 {% extends "layout/doctor.html" %}
 
@@ -9,13 +9,17 @@
     <ul class="nav nav-underline">
         <li class="nav-item"><a class="nav-link" href="{{ url_for('doctor.appointments') }}">Danh sách chờ khám</a></li>
         <li class="nav-item"><span class="nav-link active" aria-current="page">Phiếu điều trị</span></li>
+        {% if saved_treatment %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('doctor.prescription', appointment_id=appointment.code) }}">Phiếu kê thuốc</a></li>
+        {% else %}
         <li class="nav-item"><span class="nav-link disabled">Phiếu kê thuốc</span></li>
+        {% endif %}
     </ul>
 </nav>
 {% endblock %}
 
 {% block content %}
-<h1 class="h5 mb-3">Phiếu điều trị</h1>
+<h1 class="h5 mb-3">Phiếu điều trị{% if saved_treatment %} — {{ saved_treatment.id }}{% endif %}</h1>
 <section class="card" aria-labelledby="appointment-details-title">
     <h2 class="card-header h6" id="appointment-details-title">Thông tin lần khám</h2>
     <div class="card-body">
@@ -29,8 +33,128 @@
             <dt class="col-sm-3">Dịch vụ đăng ký</dt>
             <dd class="col-sm-9">{{ appointment.service_name }}</dd>
             <dt class="col-sm-3">Trạng thái</dt>
-            <dd class="col-sm-9">Đang khám</dd>
+            <dd class="col-sm-9">{{ "Đã khám" if saved_treatment else "Đang khám" }}</dd>
         </dl>
     </div>
 </section>
+
+{# 1. Hiển thị lịch sử của bệnh nhân đã được route kiểm tra quyền. #}
+<details class="border rounded p-3 mt-4">
+    <summary class="fw-semibold">Lịch sử khám</summary>
+    {% if history %}
+    <div class="table-responsive mt-3">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Ngày khám</th>
+                    <th scope="col">Bác sĩ</th>
+                    <th scope="col">Chẩn đoán</th>
+                    <th scope="col">Dịch vụ đã thực hiện</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for visit in history %}
+                <tr>
+                    <td class="text-nowrap">{{ visit.date.strftime("%d/%m/%Y") }}</td>
+                    <td>{{ visit.doctor_name }}</td>
+                    <td>{{ visit.diagnosis or "Chưa có chẩn đoán" }}</td>
+                    <td>{{ visit.services | join(", ") if visit.services else "Chưa có dịch vụ" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="mb-0 mt-2 text-body-secondary">Chưa có lịch sử khám.</p>
+    {% endif %}
+</details>
+
+{% if saved_treatment %}
+{# 2. Sau khi lưu, đọc kết quả và đơn giá thực tế từ phiếu thay vì dùng bảng giá hiện tại. #}
+<section class="card mt-4" aria-labelledby="saved-result-title">
+    <h2 class="card-header h6" id="saved-result-title">Kết quả đã lưu</h2>
+    <div class="card-body">
+        <dl class="mb-0">
+            <dt>Chẩn đoán</dt>
+            <dd style="white-space: pre-wrap">{{ saved_treatment.diagnosis or "Chưa có" }}</dd>
+            <dt>Hướng điều trị</dt>
+            <dd style="white-space: pre-wrap">{{ saved_treatment.plan or "Chưa có" }}</dd>
+            <dt>Ghi chú / Lời dặn</dt>
+            <dd style="white-space: pre-wrap">{{ saved_treatment.notes or "Chưa có" }}</dd>
+        </dl>
+        {% if service_details %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Dịch vụ đã lưu</th>
+                        <th scope="col">Số lượng</th>
+                        <th scope="col">Đơn giá áp dụng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for detail in service_details %}
+                    <tr>
+                        <td>{{ detail.service_name }}</td>
+                        <td>{{ detail.quantity }}</td>
+                        <td>{{ format_price(detail.unit_price) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</section>
+<a class="btn btn-dark mt-3" href="{{ url_for('doctor.prescription', appointment_id=appointment.code) }}">
+    Mở phiếu kê thuốc
+</a>
+{% else %}
+{# 3. Ca đang khám mới có form. Khi lỗi, dùng lại dữ liệu route trả về. #}
+{% if error %}
+<div class="alert alert-danger mt-4" role="alert">{{ error }}</div>
+{% endif %}
+<form method="post" action="{{ url_for('doctor.save_treatment', appointment_id=appointment.code) }}"
+      class="mt-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section class="card" aria-labelledby="result-title">
+        <h2 class="card-header h6" id="result-title">Kết quả khám</h2>
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="diagnosis" class="form-label fw-semibold">Chẩn đoán</label>
+                <textarea id="diagnosis" name="diagnosis" class="form-control" rows="3" required>{{ form.diagnosis }}</textarea>
+            </div>
+            <div class="mb-3">
+                <label for="plan" class="form-label fw-semibold">Hướng điều trị</label>
+                <textarea id="plan" name="plan" class="form-control" rows="3" required>{{ form.plan }}</textarea>
+            </div>
+            <div class="mb-4">
+                <label for="notes" class="form-label fw-semibold">Ghi chú / Lời dặn (không bắt buộc)</label>
+                <textarea id="notes" name="notes" class="form-control" rows="3">{{ form.notes }}</textarea>
+            </div>
+
+            {# Trình duyệt chỉ gửi mã dịch vụ; Flask tự thêm Công khám và lấy giá từ MySQL. #}
+            <fieldset>
+                <legend class="h6">Dịch vụ thực hiện</legend>
+                {% if consultation_service %}
+                <p class="small mb-2">Công khám ({{ consultation_service.id }}) ·
+                    {{ format_price(consultation_service.price) }} · tự động tính một lần.</p>
+                {% else %}
+                <p class="text-danger small mb-2">Danh mục chưa có dịch vụ Công khám.</p>
+                {% endif %}
+                {% for service in services %}
+                <div class="form-check">
+                    <label class="form-check-label">
+                        <input class="form-check-input" type="checkbox" name="service_ids" value="{{ service.id }}"
+                               {% if service.id in form.service_ids %}checked{% endif %}>
+                        {{ service.name }} · {{ format_price(service.price) }}
+                    </label>
+                </div>
+                {% endfor %}
+            </fieldset>
+        </div>
+    </section>
+    <button type="submit" class="btn btn-dark mt-3">Lưu phiếu điều trị</button>
+</form>
+{% endif %}
 {% endblock %}

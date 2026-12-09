@@ -1,0 +1,340 @@
+/* Bố cục Phiếu kê thuốc theo mockup, dùng lại layout chung của bác sĩ. */
+.prescription-page {
+    --rx-ink: #1e293b;
+    --rx-muted: #647084;
+    --rx-line: #c7ccd4;
+    --rx-tint: #f1f2f4;
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    color: var(--rx-ink);
+    background: #fff;
+}
+
+.prescription-page > header {
+    border-bottom: 1px solid var(--rx-line);
+}
+
+.prescription-page > header > div {
+    display: grid !important;
+    grid-template-columns: 1fr auto 1fr;
+    min-height: 78px;
+}
+
+.prescription-page > header > div > span:last-child {
+    text-align: right;
+}
+
+.prescription-page .nav-underline {
+    gap: 1.25rem;
+    border-bottom: 1px solid var(--rx-line);
+}
+
+.prescription-page .nav-underline .nav-link {
+    color: var(--rx-muted);
+    padding: .65rem .25rem;
+}
+
+.prescription-page .nav-underline .active {
+    color: var(--rx-ink);
+    border-bottom-color: var(--rx-ink);
+}
+
+.prescription-page > main {
+    flex: 1;
+}
+
+.rx-role {
+    margin: 1.15rem 0 1.35rem;
+    font-size: .875rem;
+}
+
+.rx-page-title {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+}
+
+.rx-content {
+    width: min(100%, 970px);
+    margin: 5rem auto 3.5rem;
+}
+
+.rx-heading {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.rx-patient-grid,
+.rx-fields,
+.rx-form-body:has([data-medication-row]:only-child) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+
+.rx-patient-grid {
+    margin-top: 1.7rem;
+}
+
+.rx-profile {
+    margin: 0;
+    font-size: .875rem;
+}
+
+.rx-profile div {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+    gap: .55rem;
+    min-height: 40px;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--rx-line);
+}
+
+.rx-profile dt {
+    color: var(--rx-muted);
+    font-weight: 400;
+}
+
+.rx-profile dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.rx-profile .rx-profile-code {
+    border-bottom: 0;
+    font-weight: 700;
+}
+
+.rx-profile-code dt {
+    color: var(--rx-ink);
+    font-weight: 700;
+}
+
+.rx-divider {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin: 2.25rem 0 1.55rem;
+    color: var(--rx-muted);
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+.rx-divider::before,
+.rx-divider::after {
+    flex: 1;
+    height: 1px;
+    background: var(--rx-line);
+    content: "";
+}
+
+.rx-medication {
+    min-width: 0;
+    margin: 0 0 1rem;
+    padding: 0 0 .65rem;
+    border-bottom: 1px solid var(--rx-line);
+}
+
+.rx-medication label,
+.rx-notes {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: .35rem;
+}
+
+.rx-medication label > span,
+.rx-notes > span {
+    font-weight: 600;
+    font-size: .8rem;
+}
+
+.rx-content .form-control,
+.rx-content .form-select {
+    min-height: 43px;
+    border: 1px solid #425064;
+    border-radius: 7px;
+    font-size: .9rem;
+    color: var(--rx-ink);
+    background-color: #fff;
+}
+
+.rx-content textarea {
+    resize: vertical;
+}
+
+.rx-notes {
+    max-width: calc((100% - 3rem) / 3);
+}
+
+/* Với một thuốc, đặt Lời dặn cạnh Số lượng cấp như trong mockup. */
+@media (min-width: 769px) {
+    .rx-form-body:has([data-medication-row]:only-child) [data-prescription-rows],
+    .rx-form-body:has([data-medication-row]:only-child) .rx-medication,
+    .rx-form-body:has([data-medication-row]:only-child) .rx-fields {
+        display: contents;
+    }
+
+    .rx-form-body:has([data-medication-row]:only-child) .rx-notes {
+        grid-area: 2 / 3;
+        max-width: none;
+    }
+
+    .rx-form-body:has([data-medication-row]:only-child) .rx-remove {
+        grid-area: 3 / 1;
+        justify-self: start;
+        margin-top: -.9rem;
+    }
+}
+
+.rx-actions,
+.rx-catalog-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.rx-actions {
+    margin: 1.45rem 0 1.75rem;
+}
+
+.rx-primary,
+.rx-secondary {
+    padding: .55rem .9rem;
+    border: 1px solid var(--rx-ink);
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.rx-primary {
+    color: #fff;
+    background: var(--rx-ink);
+}
+
+.rx-primary:hover,
+.rx-primary:focus-visible {
+    color: #fff;
+    background: #334156;
+}
+
+.rx-secondary:hover,
+.rx-secondary:focus-visible {
+    background: var(--rx-tint);
+    border-color: var(--rx-ink);
+}
+
+.rx-text-button {
+    color: var(--rx-muted);
+}
+
+.rx-text-button:hover,
+.rx-text-button:focus-visible {
+    color: var(--rx-ink);
+    text-decoration: underline;
+}
+
+.rx-remove {
+    margin-top: .4rem;
+    padding: .2rem 0;
+    font-size: .8rem;
+}
+
+.rx-catalog-heading {
+    justify-content: space-between;
+    margin-bottom: .65rem;
+}
+
+.rx-content .rx-search {
+    width: min(100%, 180px);
+    border-radius: 24px;
+    padding-inline: 1rem;
+}
+
+.rx-table-frame {
+    overflow-x: auto;
+    border: 1px solid #425064;
+    border-radius: 7px;
+}
+
+.rx-table {
+    min-width: 640px;
+    margin: 0;
+    font-size: .85rem;
+}
+
+.rx-table > :not(caption) > * > * {
+    padding: .7rem .75rem;
+    color: var(--rx-ink);
+    border-bottom-color: var(--rx-line);
+}
+
+.rx-table thead {
+    --bs-table-bg: var(--rx-tint);
+}
+
+.rx-table tbody tr:nth-child(even) {
+    --bs-table-bg: #f8f9fa;
+}
+
+.rx-table tbody tr:last-child > td {
+    border-bottom-width: 0;
+}
+
+.rx-instructions {
+    white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+    .prescription-page > header > div {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .prescription-page > header nav {
+        grid-area: 2 / 1 / auto / -1;
+        min-width: 0;
+    }
+
+    .prescription-page .nav-underline {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: .25rem 1rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .rx-content {
+        margin-top: 2rem;
+    }
+
+    .rx-patient-grid,
+    .rx-fields,
+    .rx-form-body:has([data-medication-row]:only-child) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .8rem;
+    }
+
+    .rx-notes {
+        max-width: none;
+    }
+
+    .rx-profile dd {
+        text-align: left;
+    }
+}
+
+@media (max-width: 420px) {
+    .prescription-page > header > div {
+        column-gap: .5rem !important;
+    }
+
+    .prescription-page .nav-underline {
+        gap: .25rem .4rem;
+        font-size: .875rem;
+    }
+}

@@ -22,6 +22,8 @@ class Patient(db.Model):
 
     id = db.Column("maBN", db.String(20), primary_key=True)
     name = db.Column("hoTen", db.String(100), nullable=False)
+    birth_date = db.Column("ngaySinh", db.Date)
+    gender = db.Column("gioiTinh", db.String(10))
 
 
 class ClinicService(db.Model):
@@ -29,6 +31,7 @@ class ClinicService(db.Model):
 
     id = db.Column("maDV", db.String(20), primary_key=True)
     name = db.Column("tenDichVu", db.String(150), nullable=False)
+    price = db.Column("chiPhi", db.Numeric(12, 2), nullable=False)
 
 
 class Appointment(db.Model):
