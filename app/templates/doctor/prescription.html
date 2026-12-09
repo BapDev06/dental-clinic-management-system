@@ -81,7 +81,7 @@
             <div><dt>Ngày khám</dt><dd>{{ appointment.date.strftime("%d/%m/%Y") }}</dd></div>
             <div><dt>Giờ khám</dt><dd>{{ appointment.time.strftime("%H:%M") }}</dd></div>
             <div><dt>Bác sĩ</dt><dd>{{ doctor_name }}</dd></div>
-            <div><dt>Dịch vụ</dt><dd>{{ appointment.service_name }}</dd></div>
+            <div><dt>Dịch vụ đã thực hiện</dt><dd>{{ treatment_services | map(attribute="service_name") | join(", ") or "Chưa có" }}</dd></div>
             <div class="rx-profile-code"><dt>Mã lịch khám</dt><dd>{{ appointment.code }}</dd></div>
         </dl>
         <dl class="rx-profile">

@@ -323,6 +323,8 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
         if treatment is None:
             abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
 
+        # Hiển thị dịch vụ bác sĩ đã lưu trên phiếu điều trị của ca này.
+        treatment_services = dao.load_treatment_details(treatment.id)
         saved_prescription = dao.load_prescription(treatment.id)
         medications = []
         details = []
@@ -342,7 +344,8 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
 
     return render_template(
         "doctor/prescription.html", doctor_name=g.doctor_name, appointment=appointment,
-        treatment=treatment, saved_prescription=saved_prescription, medications=medications,
+        treatment=treatment, treatment_services=treatment_services,
+        saved_prescription=saved_prescription, medications=medications,
         details=details, rows=rows or [dict.fromkeys(PRESCRIPTION_FIELDS, "")],
         instructions=instructions, csrf_token=doctor_csrf_token(), error=error,
     ), status_code
