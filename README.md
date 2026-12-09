@@ -59,7 +59,6 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
-| [`.env.example`](.env.example) | Mẫu cấu hình kết nối MySQL. |
 
 ### Thư mục phát triển
 
@@ -117,28 +116,20 @@ Khi đó, thay `python` trong các lệnh chạy bên dưới bằng `.\.venv\Sc
 
 Khi cài đặt lần đầu, mở kết nối MySQL local trong **MySQL Workbench** rồi chạy file `database/schema_nha_khoa.sql` để tạo CSDL `dental_clinic_db` và 15 bảng nghiệp vụ. Nếu CSDL đã có đủ bảng, bỏ qua bước này. Dữ liệu MySQL được lưu riêng trên từng máy.
 
-### 4. Cấu hình môi trường
+### 4. Cấu hình biến môi trường Windows
 
-Tại thư mục gốc, tạo `.env` từ mẫu nếu chưa có:
+Mở **Edit environment variables for your account** trong Start và thêm các biến vào **User variables**.
 
-```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-```
+| Biến | Giá trị |
+| --- | --- |
+| `DB_PASSWORD` | Mật khẩu MySQL trên máy này |
+| `SECRET_KEY` | Khóa ngẫu nhiên để Flask ký phiên đăng nhập |
+| `DB_HOST` | Mặc định `localhost` |
+| `DB_PORT` | Mặc định `3306` |
+| `DB_NAME` | Mặc định `dental_clinic_db` |
+| `DB_USER` | Mặc định `root` |
 
-Mở `.env`, điền thông tin MySQL của máy mình rồi lưu:
-
-```dotenv
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=dental_clinic_db
-DB_USER=root
-DB_PASSWORD="MAT_KHAU_MYSQL_CUA_BAN"
-SECRET_KEY=
-```
-
-Đặt `SECRET_KEY` thành một giá trị ngẫu nhiên riêng cho máy để Flask ký phiên đăng nhập. Có thể tạo giá trị bằng `python -c "import secrets; print(secrets.token_hex(32))"` và lưu trong `.env`.
-
-Thay mật khẩu mẫu; sửa tài khoản hoặc port nếu máy dùng cấu hình khác. File `.env` nằm cùng cấp `requirements.txt` và không được commit.
+Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại VS Code để terminal nhận các biến mới.
 
 ### 5. Kiểm tra và khởi chạy
 
@@ -149,7 +140,7 @@ python -m flask --app app check-db
 Kết quả mong đợi: `Kết nối MySQL thành công: 1`.
 
 ```powershell
-python app/index.py
+python -m app.index
 ```
 
 Mở **http://127.0.0.1:5000** trên máy đang chạy để xem trang đăng nhập. Giữ terminal mở và nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
@@ -161,7 +152,7 @@ Mở đúng thư mục dự án, bảo đảm MySQL Server đang chạy, rồi:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m flask --app app check-db
-python app/index.py
+python -m app.index
 ```
 
 Không cần tạo lại môi trường hay database. Khi `requirements.txt` thay đổi, chạy lại lệnh cài thư viện.

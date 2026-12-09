@@ -5,11 +5,15 @@ from uuid import uuid4
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .extensions import db
+from . import db
 from .models.account import Account
 from .models.appointments import Appointment, ClinicService, Doctor, Employee, Patient
 from .models.prescriptions import Medication, Prescription, PrescriptionDetail
 from .models.treatments import Treatment, TreatmentDetail
+
+
+def load_account(account_id):
+    return db.session.get(Account, account_id)
 
 
 def load_account_by_username(username):

@@ -1,9 +1,9 @@
-"""app/models/account.py — Ánh xạ bảng tai_khoan và nạp tài khoản đang đăng nhập cho Flask-Login."""
+"""app/models/account.py — Ánh xạ bảng tai_khoan và các thuộc tính của tài khoản."""
 """Code by: Ngo Nhat Tuan"""
 
 from flask_login import UserMixin
 
-from ..extensions import db, login_manager
+from .. import db
 
 
 class Account(UserMixin, db.Model):
@@ -19,8 +19,3 @@ class Account(UserMixin, db.Model):
     @property
     def is_doctor(self):
         return self.role.strip().lower().replace("_", "-") == "bac-si"
-
-
-@login_manager.user_loader
-def load_account(account_id):
-    return db.session.get(Account, account_id)

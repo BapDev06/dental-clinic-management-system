@@ -1,7 +1,7 @@
 """app/models/appointments.py — Ánh xạ lịch khám, bác sĩ, nhân viên, bệnh nhân và dịch vụ trong MySQL."""
 """Code by: Ngo Nhat Tuan"""
 
-from ..extensions import db
+from .. import db
 
 
 class Employee(db.Model):

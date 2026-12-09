@@ -1,7 +1,7 @@
 """Ánh xạ phiếu điều trị và chi tiết dịch vụ theo lược đồ MySQL."""
 """Code by: Ngo Nhat Tuan"""
 
-from ..extensions import db
+from .. import db
 
 
 class Treatment(db.Model):

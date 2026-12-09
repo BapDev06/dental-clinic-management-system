@@ -8,8 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
-from app import create_app
-from app.extensions import db
+from app import app, db
 
 
 DOCTORS = (
@@ -298,7 +297,7 @@ def complete_demo_details(conn):
 
 
 def main():
-    with create_app().app_context():
+    with app.app_context():
         if db.engine.url.host not in {"localhost", "127.0.0.1", "::1"}:
             raise SystemExit("Chỉ dùng script demo với MySQL local.")
         try:

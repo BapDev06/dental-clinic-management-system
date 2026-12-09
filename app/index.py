@@ -1,18 +1,6 @@
 """app/index.py — Khai báo trực tiếp các route Flask cho đăng nhập, đăng ký và bác sĩ."""
 """Code by: Ngo Nhat Tuan"""
 
-if __name__ == "__main__":
-    import sys
-    from pathlib import Path
-
-    # Khi chạy trực tiếp file, thêm thư mục gốc để Python tìm được gói app.
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from app import app
-
-    # Gói app đã nạp các route nên có thể khởi động Flask ngay.
-    app.run(debug=True)
-    raise SystemExit
-
 from functools import wraps
 from hmac import compare_digest
 from itertools import zip_longest
@@ -22,10 +10,19 @@ from flask import abort, current_app, flash, g, redirect, render_template, reque
 from flask_login import current_user, login_required, login_user
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import app, dao
-from .extensions import db
+from . import app, dao, db, login
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
+
+
+# Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
+login.login_view = "login_my_user"
+login.login_message = None
+
+
+@login.user_loader
+def load_user(account_id):
+    return dao.load_account(account_id)
 
 
 # Route tài khoản đăng ký trực tiếp trên app, theo cách tổ chức bài mẫu N1.
@@ -349,3 +346,7 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
         details=details, rows=rows or [dict.fromkeys(PRESCRIPTION_FIELDS, "")],
         instructions=instructions, csrf_token=doctor_csrf_token(), error=error,
     ), status_code
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

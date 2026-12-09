@@ -4,7 +4,7 @@
 from sqlalchemy.exc import IntegrityError
 
 from .. import dao
-from ..extensions import db
+from .. import db
 from ..models.treatments import Treatment, TreatmentDetail
 
 

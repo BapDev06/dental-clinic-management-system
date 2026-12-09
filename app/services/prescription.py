@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from .. import dao
-from ..extensions import db
+from .. import db
 from ..models.prescriptions import Prescription, PrescriptionDetail
 
 

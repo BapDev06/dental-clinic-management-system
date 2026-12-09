@@ -1,6 +1,6 @@
 """Ánh xạ danh mục thuốc, phiếu kê thuốc và chi tiết kê thuốc trong MySQL."""
 
-from ..extensions import db
+from .. import db
 
 
 class Medication(db.Model):
