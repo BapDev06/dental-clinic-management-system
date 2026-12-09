@@ -66,7 +66,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | Thư mục | Lưu gì và dùng để làm gì |
 | --- | --- |
 | [`app/models/`](app/models/) | Model SQLAlchemy ánh xạ bảng và quan hệ trong MySQL, chẳng hạn bệnh nhân, lịch khám, phiếu điều trị và hóa đơn. |
-| [`app/routes/`](app/routes/) | Các Flask Blueprint theo chức năng. Route nhận yêu cầu, kiểm tra quyền truy cập, gọi phần xử lý nghiệp vụ và trả về trang hoặc phản hồi. |
+| [`app/index.py`](app/index.py) | Khai báo route bằng `@app.route(...)` trên ứng dụng Flask được tạo trong `app/__init__.py`. Các route nhận yêu cầu, kiểm tra quyền và gọi phần xử lý nghiệp vụ. |
 | [`app/services/`](app/services/) | Logic nghiệp vụ và tích hợp dùng từ các route, chẳng hạn kiểm tra trùng lịch, giới hạn 5 lịch mỗi bác sĩ mỗi ngày, tính tiền hóa đơn và gửi xác nhận đặt lịch qua Email/SMS. |
 | [`app/templates/`](app/templates/) | Mẫu HTML/Jinja mà Flask dùng để hiển thị website. Các màn hình danh sách khám, quản lý lịch và tra cứu lịch có thể đặt trong nhóm lịch khám, còn phiếu điều trị có nhóm riêng. |
 | [`app/static/`](app/static/) | CSS, JavaScript và ảnh được phục vụ trực tiếp cho trình duyệt. |
@@ -149,7 +149,7 @@ python -m flask --app app check-db
 Kết quả mong đợi: `Kết nối MySQL thành công: 1`.
 
 ```powershell
-python -m flask --app app run --debug
+python app/index.py
 ```
 
 Mở **http://127.0.0.1:5000** trên máy đang chạy để xem trang đăng nhập. Giữ terminal mở và nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
@@ -161,7 +161,7 @@ Mở đúng thư mục dự án, bảo đảm MySQL Server đang chạy, rồi:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 python -m flask --app app check-db
-python -m flask --app app run --debug
+python app/index.py
 ```
 
 Không cần tạo lại môi trường hay database. Khi `requirements.txt` thay đổi, chạy lại lệnh cài thư viện.

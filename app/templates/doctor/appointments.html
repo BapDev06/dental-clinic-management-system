@@ -44,7 +44,7 @@
                 <td>{{ appointment.service_name }}</td>
                 <td class="text-nowrap">Chờ khám</td>
                 <td>
-                    <form method="post" action="{{ url_for('doctor.call_appointment', appointment_id=appointment.code) }}">
+                    <form method="post" action="{{ url_for('call_appointment', appointment_id=appointment.code) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <button type="submit" class="btn btn-dark btn-sm text-nowrap">Gọi khám</button>
                     </form>
@@ -66,7 +66,7 @@
         <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ appointment.code }} · {{ appointment.patient_name }}</span>
             <a class="btn btn-outline-dark btn-sm"
-               href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Mở phiếu điều trị</a>
+               href="{{ url_for('treatment', appointment_id=appointment.code) }}">Mở phiếu điều trị</a>
         </li>
         {% endfor %}
     </ul>
@@ -82,9 +82,9 @@
             <span>{{ appointment.code }} · {{ appointment.patient_name }} · {{ appointment.date.strftime("%d/%m/%Y") }}</span>
             <div class="d-flex flex-wrap gap-2">
                 <a class="btn btn-outline-dark btn-sm"
-                   href="{{ url_for('doctor.treatment', appointment_id=appointment.code) }}">Phiếu điều trị</a>
+                   href="{{ url_for('treatment', appointment_id=appointment.code) }}">Phiếu điều trị</a>
                 <a class="btn btn-outline-dark btn-sm"
-                   href="{{ url_for('doctor.prescription', appointment_id=appointment.code) }}">Phiếu kê thuốc</a>
+                   href="{{ url_for('prescription', appointment_id=appointment.code) }}">Phiếu kê thuốc</a>
             </div>
         </li>
         {% endfor %}

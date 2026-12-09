@@ -1,32 +1,138 @@
-"""app/routes/doctor.py — Kiểm tra quyền bác sĩ và xử lý lịch, phiếu điều trị, phiếu kê thuốc."""
+"""app/index.py — Khai báo trực tiếp các route Flask cho đăng nhập, đăng ký và bác sĩ."""
 """Code by: Ngo Nhat Tuan"""
 
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    # Khi chạy trực tiếp file, thêm thư mục gốc để Python tìm được gói app.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from app import app
+
+    # Gói app đã nạp các route nên có thể khởi động Flask ngay.
+    app.run(debug=True)
+    raise SystemExit
+
+from functools import wraps
 from hmac import compare_digest
 from itertools import zip_longest
 from secrets import token_urlsafe
 
-from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required
+from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required, login_user
 from sqlalchemy.exc import SQLAlchemyError
 
-from .. import dao
-from ..extensions import db
-from ..services import prescription as prescription_service
-from ..services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
+from . import app, dao
+from .extensions import db
+from .services import prescription as prescription_service
+from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
 
 
-doctor = Blueprint("doctor", __name__, url_prefix="/doctor")
+# Route tài khoản đăng ký trực tiếp trên app, theo cách tổ chức bài mẫu N1.
+def get_form_token(session_key):
+    if not current_app.secret_key:
+        return None
+
+    csrf_token = session.get(session_key)
+    if not csrf_token:
+        csrf_token = token_urlsafe(32)
+        session[session_key] = csrf_token
+    return csrf_token
 
 
-@doctor.before_request
-@login_required
-def require_doctor():
-    if not current_user.is_doctor or not current_user.employee_id:
-        abort(403)
+def validate_form_token(csrf_token):
+    if csrf_token is None:
+        abort(503, description="Cần cấu hình SECRET_KEY để gửi biểu mẫu.")
+    submitted_token = request.form.get("csrf_token", "")
+    if not compare_digest(csrf_token.encode(), submitted_token.encode()):
+        abort(400, description="Biểu mẫu đã hết hiệu lực. Vui lòng tải lại trang.")
 
-    g.doctor_name = dao.load_doctor_name(current_user.employee_id)
-    if g.doctor_name is None:
-        abort(403)
+
+@app.route("/")
+@app.route("/login", methods=["GET", "POST"])
+def login_my_user():
+    csrf_token = get_form_token("login_csrf_token")
+    err_msg = None
+    if request.method == "POST":
+        validate_form_token(csrf_token)
+
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        account = dao.authenticate_account(username, password) if username and password else None
+        if account is None:
+            err_msg = "Tên tài khoản hoặc mật khẩu không đúng."
+        elif not account.is_doctor:
+            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
+        elif request.form.get("role") != "bac-si":
+            err_msg = "Vui lòng chọn vai trò Bác sĩ cho tài khoản này."
+        elif not account.employee_id or dao.load_doctor_name(account.employee_id) is None:
+            err_msg = "Tài khoản chưa được liên kết với hồ sơ bác sĩ."
+        else:
+            session.clear()
+            login_user(account)
+            return redirect(url_for("appointments"))
+
+    return render_template("Authentication/login.html", err_msg=err_msg, csrf_token=csrf_token)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register_my_user():
+    csrf_token = get_form_token("register_csrf_token")
+    err_msg = None
+    fullname = ""
+    username = ""
+    if request.method == "POST":
+        validate_form_token(csrf_token)
+        fullname = request.form.get("fullname", "").strip()
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+
+        if not fullname or not username or not password:
+            err_msg = "Vui lòng nhập họ tên, tên tài khoản và mật khẩu."
+        elif len(fullname) > 100 or len(username) > 50 or len(password) > 256:
+            err_msg = "Họ tên, tên tài khoản hoặc mật khẩu vượt quá độ dài cho phép."
+        elif password != confirm:
+            err_msg = "Mật khẩu xác nhận không khớp!"
+        else:
+            try:
+                if dao.load_account_by_username(username):
+                    err_msg = "Tên tài khoản này đã tồn tại!"
+                else:
+                    dao.register_patient_account(fullname, username, password)
+            except SQLAlchemyError:
+                db.session.rollback()
+                err_msg = "Chưa thể đăng ký tài khoản. Vui lòng kiểm tra tên tài khoản hoặc thử lại."
+
+            if err_msg is None:
+                flash("Đăng ký tài khoản bệnh nhân thành công.", "success")
+                return redirect(url_for("login_my_user"), code=303)
+
+    return render_template(
+        "Authentication/register.html",
+        err_msg=err_msg,
+        csrf_token=csrf_token,
+        fullname=fullname,
+        username=username,
+    )
+
+
+# Route bác sĩ dùng chung kiểm tra đăng nhập và quyền cho từng yêu cầu.
+def doctor_required(view):
+    """Chỉ áp dụng kiểm tra quyền cho các route bác sĩ."""
+    @login_required
+    @wraps(view)
+    def guarded_view(*args, **kwargs):
+        if not current_user.is_doctor or not current_user.employee_id:
+            abort(403)
+
+        g.doctor_name = dao.load_doctor_name(current_user.employee_id)
+        if g.doctor_name is None:
+            abort(403)
+
+        return view(*args, **kwargs)
+
+    return guarded_view
 
 
 def doctor_csrf_token():
@@ -44,7 +150,8 @@ def validate_doctor_form():
         abort(400, description="Biểu mẫu đã hết hiệu lực. Vui lòng tải lại trang.")
 
 
-@doctor.get("/appointments")
+@app.route("/doctor/appointments", methods=["GET"])
+@doctor_required
 def appointments():
     return render_template(
         "doctor/appointments.html",
@@ -56,7 +163,8 @@ def appointments():
     )
 
 
-@doctor.post("/appointments/<appointment_id>/call")
+@app.route("/doctor/appointments/<appointment_id>/call", methods=["POST"])
+@doctor_required
 def call_appointment(appointment_id):
     validate_doctor_form()
 
@@ -70,15 +178,17 @@ def call_appointment(appointment_id):
         abort(404, description="Không tìm thấy lịch khám.")
     if status != "DANG_KHAM":
         abort(409, description="Lịch này không còn ở trạng thái chờ khám.")
-    return redirect(url_for("doctor.treatment", appointment_id=appointment_id), code=303)
+    return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
 
 
-@doctor.get("/appointments/<appointment_id>/treatment")
+@app.route("/doctor/appointments/<appointment_id>/treatment", methods=["GET"])
+@doctor_required
 def treatment(appointment_id):
     return render_treatment_page(appointment_id)
 
 
-@doctor.post("/appointments/<appointment_id>/treatment")
+@app.route("/doctor/appointments/<appointment_id>/treatment", methods=["POST"])
+@doctor_required
 def save_treatment(appointment_id):
     # 1. Kiểm tra biểu mẫu và lấy nội dung bác sĩ đã nhập.
     validate_doctor_form()
@@ -107,7 +217,7 @@ def save_treatment(appointment_id):
         abort(404, description="Không tìm thấy lịch khám.")
     if status != "DA_KHAM":
         abort(409, description="Chỉ lưu phiếu điều trị cho ca đang khám.")
-    return redirect(url_for("doctor.treatment", appointment_id=appointment_id), code=303)
+    return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
 
 
 def render_treatment_page(appointment_id, *, form=None, error=None, status_code=200):
@@ -155,12 +265,14 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
 PRESCRIPTION_FIELDS = ("medication_id", "dose", "dose_unit", "days", "quantity")
 
 
-@doctor.get("/appointments/<appointment_id>/prescription")
+@app.route("/doctor/appointments/<appointment_id>/prescription", methods=["GET"])
+@doctor_required
 def prescription(appointment_id):
     return render_prescription_page(appointment_id)
 
 
-@doctor.post("/appointments/<appointment_id>/prescription")
+@app.route("/doctor/appointments/<appointment_id>/prescription", methods=["POST"])
+@doctor_required
 def save_prescription(appointment_id):
     # 1. Đọc các cột lặp từ form, giữ nguyên từng dòng để hiển thị lại khi có lỗi.
     validate_doctor_form()
@@ -198,7 +310,7 @@ def save_prescription(appointment_id):
         abort(404, description="Không tìm thấy phiếu điều trị.")
     if status != "SAVED":
         abort(409, description="Chỉ kê thuốc sau khi phiếu điều trị đã được lưu.")
-    return redirect(url_for("doctor.prescription", appointment_id=appointment_id), code=303)
+    return redirect(url_for("prescription", appointment_id=appointment_id), code=303)
 
 
 def render_prescription_page(appointment_id, *, rows=None, instructions="", error=None, status_code=200):
