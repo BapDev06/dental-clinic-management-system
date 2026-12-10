@@ -57,6 +57,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | --- | --- |
 | [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
 | [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
+| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo chung của nhóm cho 15 bảng. Nhập bằng `python -m database.import_seed`. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 
@@ -130,6 +131,14 @@ Mở **Edit environment variables for your account** trong Start và thêm các 
 | `DB_USER` | Mặc định `root` |
 
 Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại VS Code để terminal nhận các biến mới.
+
+Để nhập dữ liệu demo sau khi đã tạo đủ 15 bảng trong một database trống, chạy tại thư mục gốc dự án:
+
+```powershell
+python -m database.import_seed
+```
+
+Nhập mật khẩu chung cho các tài khoản demo khi terminal hỏi. Chương trình băm mật khẩu trước khi ghi vào MySQL và từ chối nhập nếu database đã có dữ liệu. Trên máy đang có dữ liệu thử nghiệm cũ, có thể tạo một database demo riêng, đổi tên database trong bản chạy của `schema_nha_khoa.sql` và trỏ `DB_NAME` vào database đó.
 
 ### 5. Khởi chạy
 
