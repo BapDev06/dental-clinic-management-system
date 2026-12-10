@@ -131,13 +131,7 @@ Mở **Edit environment variables for your account** trong Start và thêm các 
 
 Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại VS Code để terminal nhận các biến mới.
 
-### 5. Kiểm tra và khởi chạy
-
-```powershell
-python -m flask --app app check-db
-```
-
-Kết quả mong đợi: `Kết nối MySQL thành công: 1`.
+### 5. Khởi chạy
 
 ```powershell
 python -m app.index
@@ -151,7 +145,6 @@ Mở đúng thư mục dự án, bảo đảm MySQL Server đang chạy, rồi:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m flask --app app check-db
 python -m app.index
 ```
 

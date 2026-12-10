@@ -18,7 +18,3 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 db = SQLAlchemy(app)
 login = LoginManager(app)
-
-
-# Nạp lệnh check-db sau khi db đã được khởi tạo.
-from . import cli

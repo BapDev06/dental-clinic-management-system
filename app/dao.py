@@ -1,5 +1,4 @@
 """app/dao.py — Truy vấn tài khoản, đăng ký bệnh nhân và quản lý lịch khám bằng SQLAlchemy."""
-"""Code by: Ngo Nhat Tuan"""
 
 from uuid import uuid4
 
