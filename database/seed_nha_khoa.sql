@@ -1,4 +1,5 @@
 -- Bộ dữ liệu demo từ main (5fdfa6e). Dùng python -m database.import_seed để nhập.
+-- Trình nhập gán @seed_password_hash trước khi thực hiện INSERT và rollback nếu có lỗi.
 INSERT INTO benh_nhan (maBN, hoTen, gioiTinh, diaChi, SDT, email, ngaySinh) VALUES
     ('BN01', 'Lê Hà', 'Nữ', 'Quận 1, TP.HCM', '0901234567', 'leha@example.com', '2006-07-31'),
     ('BN02', 'Nguyễn An', 'Nam', 'TP.HCM', NULL, NULL, '1998-03-12'),
@@ -38,6 +39,7 @@ INSERT INTO quan_ly (maNV, ngayBoNhiem) VALUES
     ('QL01', '2024-01-10');
 
 -- Trình nhập tạo bản băm Werkzeug từ mật khẩu demo nhập trong terminal.
+-- @seed_password_hash để ghi bản băm vào bảng
 INSERT INTO tai_khoan (maTK, tenTK, matKhau, vaiTro, maBN, maNV) VALUES
     ('TK01', 'leha', @seed_password_hash, 'benh-nhan', 'BN01', NULL),
     ('TK02', 'luongthanhtuan', @seed_password_hash, 'benh-nhan', 'BN04', NULL),

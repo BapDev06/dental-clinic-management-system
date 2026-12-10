@@ -24,13 +24,14 @@ def authenticate_account(username, password):
     account = load_account_by_username(username)
     if account:
         try:
+            #dùng check_password_hash() để kiểm tra mật khẩu người dùng gõ với bản băm trong MySQL. Nếu đúng, trả về đối tượng Account; nếu sai, trả về None.
             if check_password_hash(account.password_hash, password):
                 return account
         except ValueError:
             return None
     return None
 
-
+# register_patient_account(), băm mật khẩu trước khi lưu
 def register_patient_account(full_name, username, password):
     patient_id = f"BN{uuid4().hex[:16].upper()}"
     patient = Patient(id=patient_id, name=full_name)

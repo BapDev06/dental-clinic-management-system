@@ -57,7 +57,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | --- | --- |
 | [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
 | [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
-| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo chung của nhóm cho 15 bảng. Nhập bằng `python -m database.import_seed`. |
+| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo cho 15 bảng. Trình nhập Python tạo bản băm rồi chạy file này. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 
@@ -77,24 +77,23 @@ Các thư mục trống có file `.gitkeep` để Git có thể theo dõi cấu 
 
 ## Cài đặt và chạy
 
-Hướng dẫn cho **Windows và PowerShell trong VS Code**. Cần cài Git, Python và MySQL Server; dùng MySQL Workbench để chạy SQL.
+Hướng dẫn cho **Windows và PowerShell**. Cần cài Git, Python và MySQL Server. Có thể mở terminal trong VS Code hoặc PyCharm.
 
 ### 1. Lấy mã nguồn
 
 Nếu chưa có dự án, chạy tại thư mục cha muốn lưu code:
 
 ```powershell
-git clone https://github.com/BapDev06/dental-clinic-management-system.git
+git clone --branch dev https://github.com/BapDev06/dental-clinic-management-system.git
 cd dental-clinic-management-system
-git switch chore/flask-setup
 ```
 
 Nếu đã clone, mở đúng thư mục dự án. Lưu hoặc commit thay đổi hiện có trước khi chạy:
 
 ```powershell
 git fetch origin
-git switch chore/flask-setup
-git pull --ff-only origin chore/flask-setup
+git switch dev
+git pull --ff-only origin dev
 ```
 
 ### 2. Tạo môi trường và cài thư viện
@@ -113,11 +112,7 @@ Nếu PowerShell chặn kích hoạt, dùng trực tiếp Python của môi trư
 
 Khi đó, thay `python` trong các lệnh chạy bên dưới bằng `.\.venv\Scripts\python.exe`.
 
-### 3. Tạo CSDL MySQL
-
-Khi cài đặt lần đầu, mở kết nối MySQL local trong **MySQL Workbench** rồi chạy file `database/schema_nha_khoa.sql` để tạo CSDL `dental_clinic_db` và 15 bảng nghiệp vụ. Nếu CSDL đã có đủ bảng, bỏ qua bước này. Dữ liệu MySQL được lưu riêng trên từng máy.
-
-### 4. Cấu hình biến môi trường Windows
+### 3. Cấu hình biến môi trường Windows
 
 Mở **Edit environment variables for your account** trong Start và thêm các biến vào **User variables**.
 
@@ -130,15 +125,19 @@ Mở **Edit environment variables for your account** trong Start và thêm các 
 | `DB_NAME` | Mặc định `dental_clinic_db` |
 | `DB_USER` | Mặc định `root` |
 
-Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại VS Code để terminal nhận các biến mới.
+Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại IDE để terminal nhận các biến mới.
 
-Để nhập dữ liệu demo sau khi đã tạo đủ 15 bảng trong một database trống, chạy tại thư mục gốc dự án:
+### 4. Tạo database và nhập dữ liệu demo
+
+Bật MySQL Server. Tại thư mục gốc dự án, trong terminal đã kích hoạt `.venv`, chạy:
 
 ```powershell
 python -m database.import_seed
 ```
 
-Nhập mật khẩu chung cho các tài khoản demo khi terminal hỏi. Chương trình băm mật khẩu trước khi ghi vào MySQL và từ chối nhập nếu database đã có dữ liệu. Trên máy đang có dữ liệu thử nghiệm cũ, có thể tạo một database demo riêng, đổi tên database trong bản chạy của `schema_nha_khoa.sql` và trỏ `DB_NAME` vào database đó.
+Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn thiếu. Tài khoản MySQL cần có quyền tạo những mục chưa tồn tại. Khi terminal hỏi mật khẩu demo, nhập mật khẩu sẽ dùng để đăng nhập web. Python tự tạo bản băm và nhập 15 bảng trong một giao dịch. Chạy lệnh Python này để nhập tài khoản, vì `seed_nha_khoa.sql` cần bản băm do trình nhập cung cấp.
+
+Nếu database đã có dữ liệu, trình nhập sẽ dừng. Để giữ dữ liệu cũ và thử bộ mới, có thể đặt `$env:DB_NAME = "dental_clinic_seed_test"` trong terminal rồi chạy lệnh nhập. Chạy Flask trong cùng terminal hoặc đặt `DB_NAME` giống nhau trong cấu hình Run của IDE.
 
 ### 5. Khởi chạy
 
@@ -147,6 +146,8 @@ python -m app.index
 ```
 
 Mở **http://127.0.0.1:5000** trên máy đang chạy để xem trang đăng nhập. Giữ terminal mở và nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
+
+Để kiểm tra luồng bác sĩ, chọn vai trò **Bác sĩ**, nhập `ngonhattuan` hoặc `bs.thanhtuan` và mật khẩu demo đã đặt ở bước 4.
 
 ### 6. Chạy lại vào những lần sau
 
