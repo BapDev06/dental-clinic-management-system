@@ -1,7 +1,6 @@
 """app/dao.py — Truy vấn tài khoản, đăng ký bệnh nhân và quản lý lịch khám bằng SQLAlchemy."""
 
-from uuid import uuid4
-
+from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
@@ -31,21 +30,43 @@ def authenticate_account(username, password):
             return None
     return None
 
-# register_patient_account(), băm mật khẩu trước khi lưu
+
+def _next_registration_id(model, prefix):
+    # Chọn mã số còn trống. Mã UUID đã lưu không chiếm số thứ tự.
+    used_ids = {code.upper() for code in db.session.scalars(db.select(model.id))}
+    number = 1
+    while f"{prefix}{number:02d}" in used_ids:
+        number += 1
+    return f"{prefix}{number:02d}"
+
+
 def register_patient_account(full_name, username, password):
-    patient_id = f"BN{uuid4().hex[:16].upper()}"
-    patient = Patient(id=patient_id, name=full_name)
-    account = Account(
-        id=f"TK{patient_id}",
-        username=username,
-        password_hash=generate_password_hash(password),
-        role="BENH_NHAN",
-        patient_id=patient_id,
-    )
-    db.session.add(patient)
-    db.session.flush()
-    db.session.add(account)
-    db.session.commit()
+    password_hash = generate_password_hash(password)
+
+    for attempt in range(3):
+        try:
+            # Cấp mã bệnh nhân và tài khoản riêng theo cùng quy ước với bộ seed.
+            patient = Patient(id=_next_registration_id(Patient, "BN"), name=full_name)
+            account = Account(
+                id=_next_registration_id(Account, "TK"),
+                username=username,
+                password_hash=password_hash,
+                role="benh-nhan",
+                patient_id=patient.id,
+            )
+            # Ghi bệnh nhân trước để thỏa khóa ngoại. Hai bản ghi được commit cùng nhau.
+            db.session.add(patient)
+            db.session.flush()
+            db.session.add(account)
+            db.session.commit()
+            return
+        except (IntegrityError, OperationalError) as error:
+            db.session.rollback()
+            # MySQL báo trùng khóa hoặc deadlock nếu yêu cầu khác vừa chọn cùng mã.
+            if error.orig.args[0] not in (1062, 1213) or attempt == 2:
+                raise
+            if load_account_by_username(username) is not None:
+                raise
 
 
 def load_doctor_name(doctor_id):

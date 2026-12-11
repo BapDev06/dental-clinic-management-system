@@ -1,5 +1,4 @@
 """app/index.py — Khai báo trực tiếp các route Flask cho đăng nhập, đăng ký và bác sĩ."""
-"""Code by: Ngo Nhat Tuan"""
 
 from functools import wraps
 from hmac import compare_digest
