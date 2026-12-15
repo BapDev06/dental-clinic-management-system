@@ -14,6 +14,8 @@ from . import app, dao, db, login
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
 
+#Thanh Tuấn - 2 dòng
+from app import app, partient
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
 login.login_view = "login_my_user"
@@ -55,19 +57,32 @@ def login_my_user():
 
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        role = request.form.get("role")
         account = dao.authenticate_account(username, password) if username and password else None
+
         if account is None:
             err_msg = "Tên tài khoản hoặc mật khẩu không đúng."
-        elif not account.is_doctor:
-            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
-        elif request.form.get("role") != "bac-si":
-            err_msg = "Vui lòng chọn vai trò Bác sĩ cho tài khoản này."
-        elif not account.employee_id or dao.load_doctor_name(account.employee_id) is None:
-            err_msg = "Tài khoản chưa được liên kết với hồ sơ bác sĩ."
+        elif account.is_doctor:
+            if role != "bac-si":
+                err_msg = "Vui lòng chọn vai trò Bác sĩ cho tài khoản này."
+            elif not account.employee_id or dao.load_doctor_name(account.employee_id) is None:
+                err_msg = "Tài khoản chưa được liên kết với hồ sơ bác sĩ."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("appointments"))
+
+        # Thanh Tuấn - đăng nhập bệnh nhân
+        elif account.employee_id is None:
+            if role not in ("benh-nhan", "patient"):
+                err_msg = "Vui lòng chọn vai trò Bệnh nhân cho tài khoản này."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("book_appointment"))
         else:
-            session.clear()
-            login_user(account)
-            return redirect(url_for("appointments"))
+            # Phần này quản lý và thu ngân để xử lý đăng nhập và chuyển sang trang mới nha Nghĩa
+            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
 
     return render_template("Authentication/login.html", err_msg=err_msg, csrf_token=csrf_token)
 

@@ -44,3 +44,5 @@ class Appointment(db.Model):
     patient_id = db.Column("maBN", db.String(20), db.ForeignKey("benh_nhan.maBN"), nullable=False)
     service_id = db.Column("maDV", db.String(20), db.ForeignKey("dich_vu.maDV"), nullable=False)
     doctor_id = db.Column("maBS", db.String(20), db.ForeignKey("bac_si.maNV"))
+
+
