@@ -15,6 +15,7 @@ class Doctor(db.Model):
     __tablename__ = "bac_si"
 
     id = db.Column("maNV", db.String(20), db.ForeignKey("nhan_vien.maNV"), primary_key=True)
+    employee = db.relationship("Employee", backref=db.backref("doctor", uselist=False))
 
 
 class Patient(db.Model):
@@ -42,7 +43,37 @@ class Appointment(db.Model):
     time = db.Column("gioKham", db.Time, nullable=False)
     status = db.Column("trangThai", db.String(30), nullable=False)
     patient_id = db.Column("maBN", db.String(20), db.ForeignKey("benh_nhan.maBN"), nullable=False)
-    service_id = db.Column("maDV", db.String(20), db.ForeignKey("dich_vu.maDV"), nullable=False)
-    doctor_id = db.Column("maBS", db.String(20), db.ForeignKey("bac_si.maNV"))
+
+    patient = db.relationship("Patient", backref="appointments")
+    service_items = db.relationship(
+        "AppointmentService", backref="appointment", cascade="all, delete-orphan"
+    )
+    doctor_assignments = db.relationship(
+        "AppointmentDoctor", backref="appointment", cascade="all, delete-orphan"
+    )
 
 
+class AppointmentService(db.Model):
+    __tablename__ = "lich_kham_dich_vu"
+
+    appointment_id = db.Column(
+        "maLK", db.String(20), db.ForeignKey("lich_kham.maLK", ondelete="CASCADE"), primary_key=True
+    )
+    service_id = db.Column(
+        "maDV", db.String(20), db.ForeignKey("dich_vu.maDV"), primary_key=True
+    )
+
+    service = db.relationship("ClinicService")
+
+
+class AppointmentDoctor(db.Model):
+    __tablename__ = "lich_kham_bac_si"
+
+    appointment_id = db.Column(
+        "maLK", db.String(20), db.ForeignKey("lich_kham.maLK", ondelete="CASCADE"), primary_key=True
+    )
+    doctor_id = db.Column(
+        "maBS", db.String(20), db.ForeignKey("bac_si.maNV"), primary_key=True
+    )
+
+    doctor = db.relationship("Doctor")

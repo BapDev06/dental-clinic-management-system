@@ -5,10 +5,17 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
 from .models.account import Account
-from .models.appointments import Appointment, ClinicService, Doctor, Employee, Patient
+from .models.appointments import (
+    Appointment,
+    AppointmentDoctor,
+    AppointmentService,
+    ClinicService,
+    Doctor,
+    Employee,
+    Patient,
+)
 from .models.prescriptions import Medication, Prescription, PrescriptionDetail
 from .models.treatments import Treatment, TreatmentDetail
-
 
 
 def load_account(account_id):
@@ -24,7 +31,7 @@ def authenticate_account(username, password):
     account = load_account_by_username(username)
     if account:
         try:
-            #dùng check_password_hash() để kiểm tra mật khẩu người dùng gõ với bản băm trong MySQL. Nếu đúng, trả về đối tượng Account; nếu sai, trả về None.
+            # dùng check_password_hash() để kiểm tra mật khẩu người dùng gõ với bản băm trong MySQL. Nếu đúng, trả về đối tượng Account; nếu sai, trả về None.
             if check_password_hash(account.password_hash, password):
                 return account
         except ValueError:
@@ -71,7 +78,15 @@ def register_patient_account(full_name, username, password):
 
 
 def load_doctor_name(doctor_id):
-    query = db.select(Employee.name).join(Doctor).where(Doctor.id == doctor_id)
+    """Lấy họ tên bác sĩ từ bảng Employee theo doctor_id"""
+    if not doctor_id:
+        return None
+    query = (
+        db.select(Employee.name)
+        .select_from(Doctor)
+        .join(Employee, Doctor.id == Employee.id)
+        .where(Doctor.id == doctor_id)
+    )
     return db.session.scalar(query)
 
 
@@ -89,9 +104,11 @@ def _doctor_appointment_query(doctor_id):
             ClinicService.name.label("service_name"),
         )
         .select_from(Appointment)
-        .join(Patient)
-        .join(ClinicService)
-        .where(Appointment.doctor_id == doctor_id)
+        .join(Patient, Appointment.patient_id == Patient.id)
+        .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
+        .outerjoin(AppointmentService, AppointmentService.appointment_id == Appointment.id)
+        .outerjoin(ClinicService, AppointmentService.service_id == ClinicService.id)
+        .where(AppointmentDoctor.doctor_id == doctor_id)
     )
 
 
@@ -99,7 +116,6 @@ DOCTOR_QUEUE_STATES = ("CHO_KHAM", "DANG_KHAM")
 
 
 def _doctor_slot_filters(slot):
-    # Mỗi dòng của bộ đặt lịch hiện tại lưu một dịch vụ trong cùng lần hẹn.
     return (
         Appointment.patient_id == slot.patient_id,
         Appointment.date == slot.date,
@@ -109,12 +125,14 @@ def _doctor_slot_filters(slot):
 
 def _doctor_visit_summary(rows, primary):
     visit = dict(primary)
-    visit["service_name"] = ", ".join(dict.fromkeys(row.service_name for row in rows))
+    services = [row.service_name for row in rows if row.service_name]
+    visit["service_name"] = ", ".join(dict.fromkeys(services))
     if any(row.status == "DANG_KHAM" for row in rows):
         visit["status"] = "DANG_KHAM"
     return visit
 
-"""Gom các dòng có cùng bệnh nhân, bác sĩ, ngày và giờ.
+
+"""Gom các dòng có cùng bệnh nhân, ngày và giờ.
 Hàm lấy mã nhỏ nhất làm mã đại diện và nối tên các dịch vụ để hiển thị trên một dòng."""
 def load_doctor_queue(doctor_id):
     query = (
@@ -126,7 +144,6 @@ def load_doctor_queue(doctor_id):
     for row in db.session.execute(query).mappings():
         groups.setdefault((row.patient_id, row.date, row.time), []).append(row)
 
-    # Câu truy vấn đã lọc theo bác sĩ. Dòng có mã nhỏ nhất đại diện cho cả ca.
     waiting, in_progress = [], []
     for rows in groups.values():
         visit = _doctor_visit_summary(rows, rows[0])
@@ -148,7 +165,7 @@ def load_completed_appointments(doctor_id):
 
 def load_doctor_appointment(doctor_id, appointment_id):
     query = _doctor_appointment_query(doctor_id)
-    selected = db.session.execute(query.where(Appointment.id == appointment_id)).mappings().one_or_none()
+    selected = db.session.execute(query.where(Appointment.id == appointment_id)).mappings().first()
     if selected is None:
         return None
     if selected.status not in (*DOCTOR_QUEUE_STATES, "DA_KHAM"):
@@ -162,9 +179,8 @@ def load_doctor_appointment(doctor_id, appointment_id):
     if selected.status == "DA_KHAM":
         saved_code = _single_treated_appointment_code(doctor_id, [row.code for row in rows])
         if saved_code is None:
-            # Các phiếu riêng đã tồn tại vẫn mở theo mã gốc của từng phiếu.
             return dict(selected)
-        primary = next(row for row in rows if row.code == saved_code)
+        primary = next((row for row in rows if row.code == saved_code), rows[0])
     else:
         primary = rows[0]
     return _doctor_visit_summary(rows, primary)
@@ -179,20 +195,22 @@ def _single_treated_appointment_code(doctor_id, codes, *, for_update=False):
     saved_codes = db.session.scalars(query).all()
     return saved_codes[0] if len(saved_codes) == 1 else None
 
-"""khóa các dòng của cùng ca trong lúc cập nhật.
-Khi bấm Gọi khám, toàn bộ dịch vụ của ca chuyển sang DANG_KHAM cùng nhau"""
+
+"""Khóa các dòng của cùng ca trong lúc cập nhật.
+Khi bấm Gọi khám, toàn bộ ca chuyển sang DANG_KHAM cùng nhau"""
 def lock_doctor_visit(doctor_id, appointment_id):
     slot = db.session.execute(
         db.select(Appointment.id, Appointment.patient_id, Appointment.date, Appointment.time)
-        .where(Appointment.id == appointment_id, Appointment.doctor_id == doctor_id)
-    ).one_or_none()
+        .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
+        .where(Appointment.id == appointment_id, AppointmentDoctor.doctor_id == doctor_id)
+    ).first()
     if slot is None:
         return None, []
 
-    # Khóa cả khung giờ theo cùng thứ tự, kể cả khi hai yêu cầu dùng hai mã của cùng ca.
     rows = db.session.scalars(
         db.select(Appointment)
-        .where(Appointment.doctor_id == doctor_id, *_doctor_slot_filters(slot))
+        .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
+        .where(AppointmentDoctor.doctor_id == doctor_id, *_doctor_slot_filters(slot))
         .order_by(Appointment.id)
         .with_for_update()
         .execution_options(populate_existing=True)
@@ -211,7 +229,6 @@ def lock_doctor_visit(doctor_id, appointment_id):
     if selected.status not in DOCTOR_QUEUE_STATES:
         return selected, [selected]
     if completed:
-        # Dữ liệu cũ đã xử lý dở cần đối soát trước khi lập thêm phiếu cho cùng ca.
         return selected, []
 
     active = [row for row in rows if row.status in DOCTOR_QUEUE_STATES]
@@ -266,7 +283,6 @@ def load_treatment_details(treatment_id):
 
 
 def load_patient_treatment_history(patient_id, current_appointment_id):
-    # Lấy các ca đã hoàn tất của cùng bệnh nhân, kể cả khi ca cũ do bác sĩ khác thực hiện.
     query = (
         db.select(
             Treatment.id.label("code"),
@@ -288,7 +304,6 @@ def load_patient_treatment_history(patient_id, current_appointment_id):
         .order_by(Appointment.date.desc(), Appointment.time.desc(), Treatment.id, TreatmentDetail.service_id)
     )
 
-    # Câu JOIN trả một dòng cho mỗi dịch vụ. Gom chúng lại thành một dòng mỗi phiếu.
     history = {}
     for row in db.session.execute(query).mappings():
         item = history.setdefault(row["code"], {
@@ -311,7 +326,6 @@ def load_medications(medication_ids=None, *, for_update=False):
 
 def insert_numbered_form(model, prefix, **fields):
     """Cấp mã tiếp theo sau số lớn nhất của từng loại phiếu DT hoặc KT."""
-    # Bỏ qua mã cũ chứa chữ cái sau tiền tố. So sánh phần số để 100 lớn hơn 99.
     suffix = db.func.substr(model.id, len(prefix) + 1)
     highest = db.session.scalar(
         db.select(db.func.max(db.cast(suffix, db.BigInteger)))
@@ -320,19 +334,16 @@ def insert_numbered_form(model, prefix, **fields):
     number = (highest or 0) + 1
 
     while True:
-        # 02d chỉ thêm số 0 khi cần, nên DT99 sẽ tiếp tục đến DT100.
         code = f"{prefix}{number:02d}"
         if len(code) > model.id.type.length:
             return None
 
         form = model(id=code, **fields)
         try:
-            # Điểm lưu cho phép thử mã kế tiếp nếu bác sĩ khác vừa dùng cùng mã.
             with db.session.begin_nested():
                 db.session.add(form)
                 db.session.flush()
         except IntegrityError:
-            # Chỉ thử lại nếu mã đã bị chiếm. Các lỗi ràng buộc khác phải báo về route.
             conflict = db.session.scalar(db.select(model.id).where(model.id == code).with_for_update())
             if conflict is None:
                 raise
@@ -361,6 +372,7 @@ def load_prescription_details(prescription_id):
         .order_by(Medication.name, Medication.id)
     ).mappings().all()
 
+
 # ThanhTuan - Bệnh nhân
 def get_patient_by_account(account):
     """Lấy hồ sơ Bệnh nhân tương ứng với tài khoản đang đăng nhập"""
@@ -377,19 +389,6 @@ def get_patient_by_account(account):
     return db.session.get(Patient, account.id)
 
 
-def load_doctor_name(doctor_id):
-    """Lấy họ tên bác sĩ từ bảng Employee theo doctor_id"""
-    if not doctor_id:
-        return None
-    query = (
-        db.select(Employee.name)
-        .select_from(Doctor)
-        .join(Employee, Doctor.id == Employee.id)
-        .where(Doctor.id == doctor_id)
-    )
-    return db.session.scalar(query)
-
-
 def load_doctors_with_name():
     """Lấy danh sách bác sĩ kèm họ tên từ bảng Employee"""
     query = (
@@ -402,24 +401,27 @@ def load_doctors_with_name():
 
 
 def load_patient_appointments(account):
-    """Lấy danh sách lịch hẹn, gom các dịch vụ cùng lần đặt (cùng ngày/giờ/bác sĩ/trạng thái) thành 1 dòng"""
+    """Lấy danh sách lịch hẹn của bệnh nhân, gom nhiều dịch vụ / bác sĩ của cùng 1 lịch khám thành 1 dòng"""
     patient = get_patient_by_account(account)
     if not patient:
         return []
+
     query = (
         db.select(
             Appointment.id.label("id"),
             Appointment.date.label("date"),
             Appointment.time.label("time"),
             Appointment.status.label("status"),
-            Appointment.doctor_id.label("doctor_id"),
+            AppointmentDoctor.doctor_id.label("doctor_id"),
             Employee.name.label("doctor_name"),
             ClinicService.name.label("service_name"),
         )
         .select_from(Appointment)
-        .outerjoin(Doctor, Appointment.doctor_id == Doctor.id)
+        .outerjoin(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
+        .outerjoin(Doctor, AppointmentDoctor.doctor_id == Doctor.id)
         .outerjoin(Employee, Doctor.id == Employee.id)
-        .outerjoin(ClinicService, Appointment.service_id == ClinicService.id)
+        .outerjoin(AppointmentService, AppointmentService.appointment_id == Appointment.id)
+        .outerjoin(ClinicService, AppointmentService.service_id == ClinicService.id)
         .where(Appointment.patient_id == patient.id)
         .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id.asc())
     )
@@ -428,64 +430,56 @@ def load_patient_appointments(account):
     grouped = []
     group_map = {}
     for r in rows:
-        key = (r["date"], r["time"], r["doctor_id"], r["status"])
+        key = r["id"]
         if key not in group_map:
             item = {
                 "id": r["id"],
                 "date": r["date"],
                 "time": r["time"],
                 "status": r["status"],
+                "doctor_id": r["doctor_id"],
                 "doctor_name": r["doctor_name"],
+                "doctors": [r["doctor_name"]] if r["doctor_name"] else [],
                 "services": [r["service_name"]] if r["service_name"] else [],
             }
             group_map[key] = item
             grouped.append(item)
         else:
             item = group_map[key]
+            if r["doctor_name"] and r["doctor_name"] not in item["doctors"]:
+                item["doctors"].append(r["doctor_name"])
+                if not item["doctor_name"]:
+                    item["doctor_name"] = r["doctor_name"]
             if r["service_name"] and r["service_name"] not in item["services"]:
                 item["services"].append(r["service_name"])
 
     for item in grouped:
+        item["doctor_name"] = ", ".join(item["doctors"]) if item["doctors"] else "-"
         item["service_name"] = ", ".join(item["services"]) if item["services"] else "-"
 
     return grouped
 
 
 def load_latest_patient_invoice(account):
-    """Chỉ trả về hóa đơn khi tất cả dịch vụ trong lần khám gần nhất đã khám xong (DA_KHAM)"""
+    """Chỉ trả về hóa đơn khi lịch khám gần nhất đã khám xong (DA_KHAM)"""
     patient = get_patient_by_account(account)
     if not patient:
         return None
 
-    latest_slot = db.session.execute(
-        db.select(Appointment.date, Appointment.time, Appointment.doctor_id)
+    latest_app = db.session.scalar(
+        db.select(Appointment)
         .where(
             Appointment.patient_id == patient.id,
             Appointment.status != "DA_HUY",
         )
         .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id.asc())
         .limit(1)
-    ).first()
+    )
 
-    if not latest_slot:
+    if not latest_app or latest_app.status != "DA_KHAM":
         return None
 
-    slot_apps = db.session.scalars(
-        db.select(Appointment)
-        .where(
-            Appointment.patient_id == patient.id,
-            Appointment.date == latest_slot.date,
-            Appointment.time == latest_slot.time,
-            Appointment.doctor_id == latest_slot.doctor_id,
-            Appointment.status != "DA_HUY",
-        )
-        .order_by(Appointment.id.asc())
-    ).all()
-
-    if not slot_apps or any(a.status != "DA_KHAM" for a in slot_apps):
-        return None
-
-    app_ids = [a.id for a in slot_apps]
+    app_ids = [latest_app.id]
 
     # 1. Tính tổng tiền dịch vụ của toàn bộ lần khám
     treatments = db.session.scalars(
@@ -502,11 +496,16 @@ def load_latest_patient_invoice(account):
             service_amount += float(td.quantity or 1) * float(td.unit_price or 0)
 
     if service_amount == 0:
-        for a in slot_apps:
-            if a.service_id:
-                srv = db.session.get(ClinicService, a.service_id)
+        app_services = db.session.scalars(
+            db.select(AppointmentService).where(AppointmentService.appointment_id == latest_app.id)
+        ).all()
+        for item in app_services:
+            if item.applied_price is not None:
+                service_amount += float(item.quantity or 1) * float(item.applied_price)
+            else:
+                srv = db.session.get(ClinicService, item.service_id)
                 if srv:
-                    service_amount += float(srv.price or 0)
+                    service_amount += float(item.quantity or 1) * float(srv.price or 0)
 
     # 2. Tính tổng tiền thuốc
     medicine_amount = 0.0
@@ -547,7 +546,7 @@ def load_latest_patient_invoice(account):
     total_amount = subtotal + vat_amount
 
     return {
-        "appointment_id": app_ids[0],
+        "appointment_id": latest_app.id,
         "patient_name": getattr(patient, "name", None) or getattr(account, "username", ""),
         "service_amount": service_amount,
         "medicine_amount": medicine_amount,
