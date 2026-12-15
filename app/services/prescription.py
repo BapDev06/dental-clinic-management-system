@@ -1,7 +1,6 @@
 """Kiểm tra danh mục và lưu phiếu kê thuốc cho phiếu điều trị đã hoàn tất."""
 
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
 
 from .. import dao
 from .. import db
@@ -40,12 +39,12 @@ def positive_int(value, label, row_number):
 
 def save_prescription(doctor_id, appointment_id, rows, instructions):
     # 1. Khóa lịch của đúng bác sĩ để hai yêu cầu cùng ca không thể tạo hai đơn.
-    appointment = dao.lock_doctor_appointment(doctor_id, appointment_id)
+    appointment, _ = dao.lock_doctor_visit(doctor_id, appointment_id)
     if appointment is None:
         return "NOT_FOUND"
     if appointment.status != "DA_KHAM":
         return "NOT_COMPLETED"
-    treatment = dao.load_doctor_treatment(doctor_id, appointment_id)
+    treatment = dao.load_doctor_treatment(doctor_id, appointment.id, for_update=True)
     if treatment is None:
         return "NOT_FOUND"
     existing = dao.load_prescription(treatment.id, for_update=True)
@@ -65,7 +64,6 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
     # 3. Kiểm tra toàn bộ dòng trước khi ghi. Mỗi thuốc chỉ xuất hiện một lần.
     seen = set()
     details = []
-    prescription_id = f"KT{uuid4().hex[:16].upper()}"
     for number, row in enumerate(rows, start=1):
         medication_id = row["medication_id"]
         medication = medications.get(medication_id)
@@ -80,7 +78,6 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
             raise PrescriptionFormError(f"Dòng {number}: nhập đơn vị liều dùng tối đa 30 ký tự.")
         seen.add(medication_id)
         details.append(PrescriptionDetail(
-            prescription_id=prescription_id,
             medication_id=medication_id,
             dose=positive_int(row["dose"], "liều dùng", number),
             dose_unit=row["dose_unit"],
@@ -89,12 +86,17 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
             unit_price=medication.price,
         ))
 
-    # 4. Lưu phiếu cha và các dòng thuốc trong cùng giao dịch, kèm đơn giá tại thời điểm kê.
-    db.session.add(Prescription(
-        id=prescription_id, prescribed_on=today, instructions=instructions or None,
+    # 4. Chỉ cấp mã KT tiếp theo sau khi kiểm tra xong tất cả thuốc.
+    prescription = dao.insert_numbered_form(
+        Prescription, "KT", prescribed_on=today, instructions=instructions or None,
         treatment_id=treatment.id, doctor_id=doctor_id,
-    ))
-    db.session.flush()
+    )
+    if prescription is None:
+        raise PrescriptionFormError("Mã phiếu kê thuốc tiếp theo vượt quá độ dài cho phép trong cơ sở dữ liệu.")
+
+    # 5. Gắn đúng mã phiếu cho từng dòng thuốc và lưu cả đơn trong cùng giao dịch.
+    for detail in details:
+        detail.prescription_id = prescription.id
     db.session.add_all(details)
     db.session.commit()
     return "SAVED"

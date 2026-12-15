@@ -4,60 +4,7 @@
     --rx-muted: #647084;
     --rx-line: #c7ccd4;
     --rx-tint: #f1f2f4;
-    display: flex;
-    min-height: 100vh;
-    flex-direction: column;
     color: var(--rx-ink);
-    background: #fff;
-}
-
-.prescription-page > header {
-    border-bottom: 1px solid var(--rx-line);
-}
-
-.prescription-page > header > div {
-    display: grid !important;
-    grid-template-columns: 1fr auto 1fr;
-    min-height: 78px;
-}
-
-.prescription-page > header > div > span:last-child {
-    text-align: right;
-}
-
-.prescription-page .nav-underline {
-    gap: 1.25rem;
-    border-bottom: 1px solid var(--rx-line);
-}
-
-.prescription-page .nav-underline .nav-link {
-    color: var(--rx-muted);
-    padding: .65rem .25rem;
-}
-
-.prescription-page .nav-underline .active {
-    color: var(--rx-ink);
-    border-bottom-color: var(--rx-ink);
-}
-
-.prescription-page > main {
-    flex: 1;
-}
-
-.rx-role {
-    margin: 1.15rem 0 1.35rem;
-    font-size: .875rem;
-}
-
-.rx-page-title {
-    margin: 0;
-    font-size: 1.55rem;
-    font-weight: 700;
-}
-
-.rx-content {
-    width: min(100%, 970px);
-    margin: 5rem auto 3.5rem;
 }
 
 .rx-heading {
@@ -290,28 +237,7 @@
     white-space: pre-wrap;
 }
 
-@media (max-width: 900px) {
-    .prescription-page > header > div {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .prescription-page > header nav {
-        grid-area: 2 / 1 / auto / -1;
-        min-width: 0;
-    }
-
-    .prescription-page .nav-underline {
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: .25rem 1rem;
-    }
-}
-
 @media (max-width: 768px) {
-    .rx-content {
-        margin-top: 2rem;
-    }
-
     .rx-patient-grid,
     .rx-fields,
     .rx-form-body:has([data-medication-row]:only-child) {
@@ -325,16 +251,5 @@
 
     .rx-profile dd {
         text-align: left;
-    }
-}
-
-@media (max-width: 420px) {
-    .prescription-page > header > div {
-        column-gap: .5rem !important;
-    }
-
-    .prescription-page .nav-underline {
-        gap: .25rem .4rem;
-        font-size: .875rem;
     }
 }

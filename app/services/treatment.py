@@ -1,7 +1,5 @@
 """Kiểm tra và lưu phiếu điều trị, chi tiết dịch vụ và trạng thái lịch khám."""
-"""Code by: Ngo Nhat Tuan"""
-
-from sqlalchemy.exc import IntegrityError
+"""Ngo Nhat Tuan"""
 
 from .. import dao
 from .. import db
@@ -17,41 +15,23 @@ class TreatmentFormError(ValueError):
 
 
 def insert_numbered_treatment(appointment_id, doctor_id, diagnosis, plan, notes):
-    # Chọn mã trống đầu tiên trong dải DT01–DT99. Các mã phiếu cũ vẫn được giữ nguyên.
-    occupied = {code.upper() for code in db.session.scalars(db.select(Treatment.id))}
-    for number in range(1, 100):
-        code = f"DT{number:02d}"
-        if code in occupied:
-            continue
-
-        treatment = Treatment(
-            id=code, diagnosis=diagnosis, plan=plan, notes=notes or None,
-            appointment_id=appointment_id, doctor_id=doctor_id,
-        )
-        try:
-            # Điểm lưu cho phép thử lại khi một ca khác vừa dùng cùng mã.
-            with db.session.begin_nested():
-                db.session.add(treatment)
-                db.session.flush()
-        except IntegrityError:
-            # Dùng truy vấn có khóa để thấy mã vừa được giao dịch khác ghi.
-            conflicting_code = db.session.scalar(
-                db.select(Treatment.id).where(Treatment.id == code).with_for_update()
-            )
-            if conflicting_code is None:
-                raise
-            continue
-        return treatment
-
-    raise TreatmentFormError("Đã dùng hết mã phiếu từ DT01 đến DT99.")
+    treatment = dao.insert_numbered_form(
+        Treatment, "DT", diagnosis=diagnosis, plan=plan, notes=notes or None,
+        appointment_id=appointment_id, doctor_id=doctor_id,
+    )
+    if treatment is None:
+        raise TreatmentFormError("Mã phiếu điều trị tiếp theo vượt quá độ dài cho phép trong cơ sở dữ liệu.")
+    return treatment
 
 
 def complete_treatment(doctor_id, appointment_id, diagnosis, plan, notes, service_ids):
     # 1. Kiểm tra quyền và trạng thái sau khi khóa lịch, để hai yêu cầu không cùng tạo phiếu.
-    appointment = dao.lock_doctor_appointment(doctor_id, appointment_id)
+    appointment, visit_rows = dao.lock_doctor_visit(doctor_id, appointment_id)
     if appointment is None:
         return None
-    if appointment.status != "DANG_KHAM":
+    if not visit_rows:
+        return "VISIT_CONFLICT"
+    if not any(row.status == "DANG_KHAM" for row in visit_rows):
         return appointment.status
 
     # 2. Kiểm tra nội dung bắt buộc và giới hạn theo kiểu TEXT của MySQL.
@@ -69,7 +49,7 @@ def complete_treatment(doctor_id, appointment_id, diagnosis, plan, notes, servic
     if available_ids != required_ids:
         raise TreatmentFormError("Có dịch vụ không còn trong danh mục. Vui lòng chọn lại.")
 
-    # 4. Tạo phiếu cha với mã DTXX rồi ghi từng dịch vụ kèm đơn giá hiện tại.
+    # 4. Cấp mã DT tiếp theo rồi ghi từng dịch vụ kèm đơn giá hiện tại.
     treatment = insert_numbered_treatment(appointment.id, doctor_id, diagnosis, plan, notes)
     db.session.add_all([
         TreatmentDetail(
@@ -79,6 +59,7 @@ def complete_treatment(doctor_id, appointment_id, diagnosis, plan, notes, servic
     ])
 
     # 5. Ghi chi tiết và trạng thái cùng giao dịch. Route sẽ rollback nếu commit thất bại.
-    appointment.status = "DA_KHAM"
+    for row in visit_rows:
+        row.status = "DA_KHAM"
     db.session.commit()
     return "DA_KHAM"
