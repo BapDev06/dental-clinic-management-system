@@ -10,6 +10,7 @@ from .models.prescriptions import Medication, Prescription, PrescriptionDetail
 from .models.treatments import Treatment, TreatmentDetail
 
 
+
 def load_account(account_id):
     return db.session.get(Account, account_id)
 
@@ -242,3 +243,197 @@ def load_prescription_details(prescription_id):
         .where(PrescriptionDetail.prescription_id == prescription_id)
         .order_by(Medication.name, Medication.id)
     ).mappings().all()
+
+# ThanhTuan - Bệnh nhân
+def get_patient_by_account(account):
+    """Lấy hồ sơ Bệnh nhân tương ứng với tài khoản đang đăng nhập"""
+    if not account:
+        return None
+    if getattr(account, "patient_id", None):
+        return db.session.get(Patient, account.patient_id)
+    if getattr(account, "patient", None):
+        return account.patient
+    if hasattr(Patient, "account_id"):
+        p = db.session.scalar(db.select(Patient).where(Patient.account_id == account.id))
+        if p:
+            return p
+    return db.session.get(Patient, account.id)
+
+
+def load_doctor_name(doctor_id):
+    """Lấy họ tên bác sĩ từ bảng Employee theo doctor_id"""
+    if not doctor_id:
+        return None
+    query = (
+        db.select(Employee.name)
+        .select_from(Doctor)
+        .join(Employee, Doctor.id == Employee.id)
+        .where(Doctor.id == doctor_id)
+    )
+    return db.session.scalar(query)
+
+
+def load_doctors_with_name():
+    """Lấy danh sách bác sĩ kèm họ tên từ bảng Employee"""
+    query = (
+        db.select(Doctor.id.label("id"), Employee.name.label("name"))
+        .select_from(Doctor)
+        .join(Employee, Doctor.id == Employee.id)
+        .order_by(Employee.name)
+    )
+    return db.session.execute(query).mappings().all()
+
+
+def load_patient_appointments(account):
+    """Lấy danh sách lịch hẹn, gom các dịch vụ cùng lần đặt (cùng ngày/giờ/bác sĩ/trạng thái) thành 1 dòng"""
+    patient = get_patient_by_account(account)
+    if not patient:
+        return []
+    query = (
+        db.select(
+            Appointment.id.label("id"),
+            Appointment.date.label("date"),
+            Appointment.time.label("time"),
+            Appointment.status.label("status"),
+            Appointment.doctor_id.label("doctor_id"),
+            Employee.name.label("doctor_name"),
+            ClinicService.name.label("service_name"),
+        )
+        .select_from(Appointment)
+        .outerjoin(Doctor, Appointment.doctor_id == Doctor.id)
+        .outerjoin(Employee, Doctor.id == Employee.id)
+        .outerjoin(ClinicService, Appointment.service_id == ClinicService.id)
+        .where(Appointment.patient_id == patient.id)
+        .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id.asc())
+    )
+    rows = db.session.execute(query).mappings().all()
+
+    grouped = []
+    group_map = {}
+    for r in rows:
+        key = (r["date"], r["time"], r["doctor_id"], r["status"])
+        if key not in group_map:
+            item = {
+                "id": r["id"],
+                "date": r["date"],
+                "time": r["time"],
+                "status": r["status"],
+                "doctor_name": r["doctor_name"],
+                "services": [r["service_name"]] if r["service_name"] else [],
+            }
+            group_map[key] = item
+            grouped.append(item)
+        else:
+            item = group_map[key]
+            if r["service_name"] and r["service_name"] not in item["services"]:
+                item["services"].append(r["service_name"])
+
+    for item in grouped:
+        item["service_name"] = ", ".join(item["services"]) if item["services"] else "-"
+
+    return grouped
+
+
+def load_latest_patient_invoice(account):
+    """Chỉ trả về hóa đơn khi tất cả dịch vụ trong lần khám gần nhất đã khám xong (DA_KHAM)"""
+    patient = get_patient_by_account(account)
+    if not patient:
+        return None
+
+    latest_slot = db.session.execute(
+        db.select(Appointment.date, Appointment.time, Appointment.doctor_id)
+        .where(
+            Appointment.patient_id == patient.id,
+            Appointment.status != "DA_HUY",
+        )
+        .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id.asc())
+        .limit(1)
+    ).first()
+
+    if not latest_slot:
+        return None
+
+    slot_apps = db.session.scalars(
+        db.select(Appointment)
+        .where(
+            Appointment.patient_id == patient.id,
+            Appointment.date == latest_slot.date,
+            Appointment.time == latest_slot.time,
+            Appointment.doctor_id == latest_slot.doctor_id,
+            Appointment.status != "DA_HUY",
+        )
+        .order_by(Appointment.id.asc())
+    ).all()
+
+    if not slot_apps or any(a.status != "DA_KHAM" for a in slot_apps):
+        return None
+
+    app_ids = [a.id for a in slot_apps]
+
+    # 1. Tính tổng tiền dịch vụ của toàn bộ lần khám
+    treatments = db.session.scalars(
+        db.select(Treatment).where(Treatment.appointment_id.in_(app_ids))
+    ).all()
+    treatment_ids = [t.id for t in treatments]
+
+    service_amount = 0.0
+    if treatment_ids:
+        t_details = db.session.scalars(
+            db.select(TreatmentDetail).where(TreatmentDetail.treatment_id.in_(treatment_ids))
+        ).all()
+        for td in t_details:
+            service_amount += float(td.quantity or 1) * float(td.unit_price or 0)
+
+    if service_amount == 0:
+        for a in slot_apps:
+            if a.service_id:
+                srv = db.session.get(ClinicService, a.service_id)
+                if srv:
+                    service_amount += float(srv.price or 0)
+
+    # 2. Tính tổng tiền thuốc
+    medicine_amount = 0.0
+    try:
+        from app.models import prescriptions as pres_mod
+        Prescription = getattr(pres_mod, "Prescription", None)
+        PrescriptionDetail = getattr(pres_mod, "PrescriptionDetail", None)
+        Medicine = getattr(pres_mod, "Medicine", None)
+
+        if Prescription and PrescriptionDetail:
+            pres_query = db.select(Prescription.id)
+            if hasattr(Prescription, "appointment_id"):
+                pres_query = pres_query.where(Prescription.appointment_id.in_(app_ids))
+            elif hasattr(Prescription, "treatment_id") and treatment_ids:
+                pres_query = pres_query.where(Prescription.treatment_id.in_(treatment_ids))
+            else:
+                pres_query = None
+
+            if pres_query is not None:
+                pres_ids = db.session.scalars(pres_query).all()
+                if pres_ids:
+                    p_details = db.session.scalars(
+                        db.select(PrescriptionDetail).where(PrescriptionDetail.prescription_id.in_(pres_ids))
+                    ).all()
+                    for pd in p_details:
+                        qty = float(pd.quantity or 1)
+                        price = getattr(pd, "unit_price", None)
+                        if price is None and Medicine and getattr(pd, "medicine_id", None):
+                            med = db.session.get(Medicine, pd.medicine_id)
+                            price = getattr(med, "price", None) or getattr(med, "unit_price", 0)
+                        medicine_amount += qty * float(price or 0)
+    except Exception:
+        medicine_amount = 0.0
+
+    # 3. Tính Thuế VAT (10%) và Tổng thanh toán
+    subtotal = service_amount + medicine_amount
+    vat_amount = round(subtotal * 0.1)
+    total_amount = subtotal + vat_amount
+
+    return {
+        "appointment_id": app_ids[0],
+        "patient_name": getattr(patient, "name", None) or getattr(account, "username", ""),
+        "service_amount": service_amount,
+        "medicine_amount": medicine_amount,
+        "vat_amount": vat_amount,
+        "total_amount": total_amount,
+    }
