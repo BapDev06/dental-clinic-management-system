@@ -1,20 +1,18 @@
+<!--Thanh Tuấn - giao diện đăng ký-->
+
 {# app/templates/Authentication/register.html — Trang đăng ký tài khoản bệnh nhân, nhận họ tên, tên tài khoản và mật khẩu. -#}
 
 {% extends "layout/base_auth.html" %}
 
 {% block title %}Đăng ký{% endblock %}
-{% block heading %}Đăng ký tài khoản bệnh nhân{% endblock %}
+{% block heading %}Đăng ký {% endblock %}
 
 {% block content %}
 <form method="post" action="{{ url_for('register_my_user') }}">
     {% if csrf_token %}
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% endif %}
-    <div class="mb-3">
-        <label for="fullname" class="form-label">Họ và tên</label>
-        <input id="fullname" name="fullname" class="form-control border-dark"
-               value="{{ fullname }}" maxlength="100" autocomplete="name" required>
-    </div>
+
     <div class="mb-3">
         <label for="username" class="form-label">Tài khoản</label>
         <input id="username" name="username" class="form-control border-dark"

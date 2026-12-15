@@ -1,0 +1,94 @@
+#ThanhTuan
+from flask import render_template, request, redirect, url_for, flash
+from flask_login import login_required, current_user, logout_user
+from app import app, dao
+from app.services import partient_appointment as appointment_service
+
+
+def _is_doctor_account(user):
+    return str(getattr(user, "role", "")).upper() in ("DOCTOR", "BAC_SI")
+
+
+@app.route("/patient/book-appointment", methods=["get", "post"])
+@login_required
+def book_appointment():
+    if _is_doctor_account(current_user):
+        return redirect(url_for("appointments"))
+
+    err_msg = None
+    msg = None
+    patient = dao.get_patient_by_account(current_user)
+
+    if request.method.__eq__("POST"):
+        fullname = (request.form.get("fullname") or "").strip()
+        phone = (request.form.get("phone") or "").strip()
+        service_ids = request.form.getlist("service_ids")
+        appointment_date = request.form.get("appointment_date")
+        time_slot = request.form.get("time_slot")
+
+        if not fullname or not phone or not service_ids or not appointment_date or not time_slot:
+            err_msg = "Vui lòng nhập đầy đủ thông tin và chọn ít nhất 1 dịch vụ!"
+        else:
+            success, message = appointment_service.create_appointment(
+                account=current_user,
+                fullname=fullname,
+                phone=phone,
+                address=(request.form.get("address") or "").strip(),
+                email=(request.form.get("email") or "").strip(),
+                dob=request.form.get("dob"),
+                gender=request.form.get("gender"),
+                service_ids=service_ids,
+                doctor_id=request.form.get("doctor_id"),
+                appointment_date=appointment_date,
+                time_slot=time_slot,
+                save_info=bool(request.form.get("save_info")),
+            )
+            if success:
+                msg = message
+                patient = dao.get_patient_by_account(current_user)
+            else:
+                err_msg = message
+
+    return render_template(
+        "patient/book_appointment.html",
+        patient=patient,
+        services=dao.load_clinic_services(),
+        doctors=dao.load_doctors_with_name(),
+        err_msg=err_msg,
+        msg=msg,
+    )
+
+
+@app.route("/patient/appointment-history", methods=["get", "post"])
+@login_required
+def appointment_history():
+    if _is_doctor_account(current_user):
+        return redirect(url_for("appointments"))
+
+    if request.method.__eq__("POST"):
+        appointment_id = request.form.get("appointment_id")
+        success, message = appointment_service.cancel_appointment(appointment_id, current_user)
+        flash(message, "success" if success else "danger")
+        return redirect(url_for("appointment_history"))
+
+    patient = dao.get_patient_by_account(current_user)
+    appointments = dao.load_patient_appointments(current_user)
+    return render_template("patient/appointment_history.html", patient=patient, appointments=appointments)
+
+
+@app.route("/patient/payment")
+@login_required
+def payment():
+    if _is_doctor_account(current_user):
+        return redirect(url_for("appointments"))
+
+    patient = dao.get_patient_by_account(current_user)
+    invoice = dao.load_latest_patient_invoice(current_user)
+    return render_template("patient/payment.html", patient=patient, invoice=invoice)
+
+
+@app.route("/patient/logout")
+@login_required
+def logout_patient():
+    logout_user()
+    return redirect("/")

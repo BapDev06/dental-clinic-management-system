@@ -1,0 +1,164 @@
+{% extends 'patient/base.html' %}
+
+{% block title %}Đặt lịch khám - Nha Khoa TNT{% endblock %}
+
+{% block content %}
+<div class="row g-4 align-items-start">
+    <div class="col-lg-5">
+        <span class="badge bg-dark rounded-pill px-3 py-2 mb-3">Đặt lịch trực tuyến</span>
+        <h2 class="fw-bold text-dark mb-3">Đặt lịch khám nhanh chóng, không cần chờ đợi</h2>
+        <p class="text-secondary mb-4">
+            Đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm cùng trang thiết bị hiện đại sẵn sàng hỗ trợ bạn.
+            Đặt lịch trước giúp bạn chủ động thời gian và nhận ưu đãi thăm khám.
+        </p>
+
+        <ul class="list-unstyled text-dark mb-4">
+            <li class="d-flex align-items-start gap-2 mb-2">
+                <span class="fw-bold">✓</span>
+                <span>Bác sĩ chuyên khoa Răng - Hàm - Mặt trực tiếp thăm khám</span>
+            </li>
+            <li class="d-flex align-items-start gap-2 mb-2">
+                <span class="fw-bold">✓</span>
+                <span>Trang thiết bị vô trùng tuyệt đối, công nghệ hiện đại</span>
+            </li>
+            <li class="d-flex align-items-start gap-2 mb-2">
+                <span class="fw-bold">✓</span>
+                <span>Không phát sinh chi phí, tư vấn rõ ràng trước điều trị</span>
+            </li>
+        </ul>
+
+        <img src="{{ url_for('static', filename='images/231013-VDT-20-10-SlideMB.jpg') }}"
+             alt="Ưu đãi Nha Khoa TNT"
+             class="img-fluid w-100 rounded-4 border shadow-sm">
+    </div>
+
+    <div class="col-lg-7">
+        <div class="bg-white border rounded-3 p-4 shadow-sm">
+            <h5 class="fw-bold text-dark border-bottom pb-3 mb-3">Thông tin đặt khám</h5>
+
+            {% if err_msg %}
+            <div class="alert alert-danger">{{ err_msg }}</div>
+            {% endif %}
+
+            {% if msg %}
+            <div class="alert alert-success">{{ msg }}</div>
+            {% endif %}
+
+            {% set saved_dob = patient.birth_date if (patient and patient.birth_date is defined) else (patient.dob if (patient and patient.dob is defined) else none) %}
+            {% set saved_phone = patient.phone if (patient and patient.phone is defined) else (patient.phone_number if (patient and patient.phone_number is defined) else '') %}
+            {% set saved_gender = (patient.gender|string)|upper if (patient and patient.gender) else 'NAM' %}
+
+            <form method="post" action="{{ url_for('book_appointment') }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="fullname" class="form-label fw-medium">Họ và tên</label>
+                        <input type="text" id="fullname" name="fullname" class="form-control"
+                               value="{{ patient.name if patient and patient.name else '' }}"
+                               placeholder="Nhập họ và tên" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="address" class="form-label fw-medium">Địa chỉ</label>
+                        <input type="text" id="address" name="address" class="form-control"
+                               value="{{ patient.address if patient and patient.address is defined and patient.address else '' }}"
+                               placeholder="Nhập địa chỉ">
+                    </div>
+
+                    <div class="col-12">
+                        <label for="email" class="form-label fw-medium">Email</label>
+                        <input type="email" id="email" name="email" class="form-control"
+                               value="{{ patient.email if patient and patient.email is defined and patient.email else '' }}"
+                               placeholder="example@gmail.com">
+                    </div>
+
+                    <div class="col-md-7">
+                        <label for="dob" class="form-label fw-medium">Ngày sinh</label>
+                        <input type="date" id="dob" name="dob" class="form-control"
+                               value="{{ saved_dob.strftime('%Y-%m-%d') if saved_dob and saved_dob.strftime is defined else (saved_dob or '') }}">
+                    </div>
+                    <div class="col-md-5 d-flex align-items-center justify-content-md-center gap-3">
+                        <label class="form-label fw-medium mb-0">Giới tính</label>
+                        <div>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam"
+                                       {{ 'checked' if saved_gender in ['NAM', 'MALE'] else '' }}>
+                                <label class="form-check-label" for="genderMale">Nam</label>
+                            </div>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ"
+                                       {{ 'checked' if saved_gender in ['NU', 'NỮ', 'FEMALE'] else '' }}>
+                                <label class="form-check-label" for="genderFemale">Nữ</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="phone" class="form-label fw-medium">Số điện thoại</label>
+                        <input type="tel" id="phone" name="phone" class="form-control"
+                               value="{{ saved_phone or '' }}"
+                               placeholder="Nhập số điện thoại" required>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-medium">
+                            Dịch vụ <small class="text-secondary fw-normal">(chọn một hoặc nhiều)</small>
+                        </label>
+                        <div class="border rounded-3 p-3 bg-light">
+                            {% for s in services %}
+                            <div class="form-check d-flex justify-content-between align-items-center {{ 'mb-2' if not loop.last }}">
+                                <div>
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           name="service_ids"
+                                           value="{{ s.id }}"
+                                           id="srv{{ s.id }}">
+                                    <label class="form-check-label" for="srv{{ s.id }}">{{ s.name }}</label>
+                                </div>
+                                <span class="text-secondary small fw-medium">
+                                    {{ "{:,.0f}".format(s.price) }} VND
+                                </span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="doctor_id" class="form-label fw-medium">Bác sĩ</label>
+                        <select id="doctor_id" name="doctor_id" class="form-select">
+                            <option value="" selected>Chọn bác sĩ</option>
+                            {% for d in doctors %}
+                            <option value="{{ d.id }}">{{ d.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="appointment_date" class="form-label fw-medium">Ngày khám</label>
+                        <input type="date" id="appointment_date" name="appointment_date" class="form-control" required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="time_slot" class="form-label fw-medium">Giờ khám</label>
+                        <select id="time_slot" name="time_slot" class="form-select" required>
+                            <option value="" selected disabled>Chọn giờ khám</option>
+                            {% for slot in ['07:00', '08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'] %}
+                            <option value="{{ slot }}">{{ slot }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="saveInfo" name="save_info">
+                            <label class="form-check-label text-secondary" for="saveInfo">Lưu thông tin</label>
+                        </div>
+                    </div>
+
+                    <div class="col-12 mt-3">
+                        <button type="submit" class="btn btn-dark w-100 py-2 fw-semibold">Đặt lịch</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

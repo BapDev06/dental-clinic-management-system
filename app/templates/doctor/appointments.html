@@ -4,32 +4,16 @@
 
 {% block title %}Danh sách chờ khám{% endblock %}
 
-{% block navigation %}
-<nav aria-label="Chức năng bác sĩ">
-    <ul class="nav nav-underline">
-        <li class="nav-item"><span class="nav-link active" aria-current="page">Danh sách chờ khám</span></li>
-        {% if completed_appointments %}
-        <li class="nav-item"><a class="nav-link" href="#completed-appointments">Phiếu điều trị</a></li>
-        <li class="nav-item"><a class="nav-link" href="#completed-appointments">Phiếu kê thuốc</a></li>
-        {% else %}
-        <li class="nav-item"><span class="nav-link disabled">Phiếu điều trị</span></li>
-        <li class="nav-item"><span class="nav-link disabled">Phiếu kê thuốc</span></li>
-        {% endif %}
-    </ul>
-</nav>
-{% endblock %}
-
 {% block content %}
-<h1 class="h5 mb-3" id="appointment-list-title">Danh sách chờ khám</h1>
-<div class="table-responsive border rounded">
-    <table class="table table-hover align-middle mb-0" aria-labelledby="appointment-list-title">
+<div class="table-responsive bg-white border rounded-3 shadow-sm">
+    <table class="table table-hover align-middle mb-0" aria-labelledby="doctor-page-title">
         <thead class="table-light">
             <tr>
                 <th scope="col">Mã lịch</th>
                 <th scope="col">Họ và tên</th>
                 <th scope="col">Ngày khám</th>
                 <th scope="col">Giờ khám</th>
-                <th scope="col">Dịch vụ</th>
+                <th scope="col">Dịch vụ đăng ký</th>
                 <th scope="col">Trạng thái</th>
                 <th scope="col">Thao tác</th>
             </tr>
@@ -60,11 +44,11 @@
 </div>
 {% if in_progress_appointments %}
 <section class="mt-4" aria-labelledby="in-progress-title">
-    <h2 class="h5 mb-3" id="in-progress-title">Ca đang khám</h2>
-    <ul class="list-group">
+    <h2 class="h5 fw-bold text-dark mb-3" id="in-progress-title">Ca đang khám</h2>
+    <ul class="list-group rounded-3 shadow-sm">
         {% for appointment in in_progress_appointments %}
         <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <span>{{ appointment.code }} · {{ appointment.patient_name }}</span>
+            <span>{{ appointment.code }} · {{ appointment.patient_name }} · {{ appointment.service_name }}</span>
             <a class="btn btn-outline-dark btn-sm"
                href="{{ url_for('treatment', appointment_id=appointment.code) }}">Mở phiếu điều trị</a>
         </li>
@@ -75,8 +59,8 @@
 {% if completed_appointments %}
 {# Các phiếu đã lưu vẫn mở được sau khi bác sĩ quay về danh sách khám. #}
 <section class="mt-4" id="completed-appointments" aria-labelledby="completed-appointments-title">
-    <h2 class="h5 mb-3" id="completed-appointments-title">Phiếu điều trị đã lưu</h2>
-    <ul class="list-group">
+    <h2 class="h5 fw-bold text-dark mb-3" id="completed-appointments-title">Phiếu điều trị đã lưu</h2>
+    <ul class="list-group rounded-3 shadow-sm">
         {% for appointment in completed_appointments %}
         <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ appointment.code }} · {{ appointment.patient_name }} · {{ appointment.date.strftime("%d/%m/%Y") }}</span>

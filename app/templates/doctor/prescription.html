@@ -52,20 +52,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/prescription.css') }}">
 {% endblock %}
 
-{% block navigation %}
-<nav aria-label="Chức năng bác sĩ">
-    <ul class="nav nav-underline">
-        <li class="nav-item"><a class="nav-link" href="{{ url_for('appointments') }}">Danh sách chờ khám</a></li>
-        <li class="nav-item"><a class="nav-link" href="{{ url_for('treatment', appointment_id=appointment.code) }}">Phiếu điều trị</a></li>
-        <li class="nav-item"><span class="nav-link active" aria-current="page">Phiếu kê thuốc</span></li>
-    </ul>
-</nav>
-{% endblock %}
-
 {% block content %}
-<p class="rx-role">Bác sĩ</p>
-<h1 class="rx-page-title">Kê đơn thuốc{% if saved_prescription %} — {{ saved_prescription.id }}{% endif %}</h1>
-<div class="rx-content">
+<div class="rx-content bg-white border rounded-3 shadow-sm p-3 p-lg-4">
 
 {# 1. Chia hồ sơ thành thông tin bệnh nhân, lần khám và kết quả điều trị như mockup. #}
 <section class="rx-patient" aria-labelledby="prescription-patient-title">

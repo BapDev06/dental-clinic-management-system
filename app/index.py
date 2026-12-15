@@ -6,13 +6,15 @@ from itertools import zip_longest
 from secrets import token_urlsafe
 
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required, login_user
+from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import app, dao, db, login
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
 
+#Thanh Tuấn - 2 dòng
+from app import app, partient
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
 login.login_view = "login_my_user"
@@ -54,19 +56,32 @@ def login_my_user():
 
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        role = request.form.get("role")
         account = dao.authenticate_account(username, password) if username and password else None
+
         if account is None:
             err_msg = "Tên tài khoản hoặc mật khẩu không đúng."
-        elif not account.is_doctor:
-            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
-        elif request.form.get("role") != "bac-si":
-            err_msg = "Vui lòng chọn vai trò Bác sĩ cho tài khoản này."
-        elif not account.employee_id or dao.load_doctor_name(account.employee_id) is None:
-            err_msg = "Tài khoản chưa được liên kết với hồ sơ bác sĩ."
+        elif account.is_doctor:
+            if role != "bac-si":
+                err_msg = "Vui lòng chọn vai trò Bác sĩ cho tài khoản này."
+            elif not account.employee_id or dao.load_doctor_name(account.employee_id) is None:
+                err_msg = "Tài khoản chưa được liên kết với hồ sơ bác sĩ."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("appointments"))
+
+        # Thanh Tuấn - đăng nhập bệnh nhân
+        elif account.employee_id is None:
+            if role not in ("benh-nhan", "patient"):
+                err_msg = "Vui lòng chọn vai trò Bệnh nhân cho tài khoản này."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("book_appointment"))
         else:
-            session.clear()
-            login_user(account)
-            return redirect(url_for("appointments"))
+            # Phần này quản lý và thu ngân để xử lý đăng nhập và chuyển sang trang mới nha Nghĩa
+            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
 
     return render_template("Authentication/login.html", err_msg=err_msg, csrf_token=csrf_token)
 
@@ -146,14 +161,26 @@ def validate_doctor_form():
         abort(400, description="Biểu mẫu đã hết hiệu lực. Vui lòng tải lại trang.")
 
 
+@app.route("/doctor/logout", methods=["POST"]) #route đăng xuất bác sĩ, xóa token CSRF và chuyển về trang đăng nhập.
+@doctor_required
+def logout_doctor():
+    # Chỉ nhận yêu cầu từ biểu mẫu trong phiên bác sĩ đang đăng nhập.
+    validate_doctor_form()
+    logout_user()
+    session.pop("doctor_csrf_token", None)
+    return redirect(url_for("login_my_user"), code=303)
+
+
 @app.route("/doctor/appointments", methods=["GET"])
 @doctor_required
-def appointments():
+def appointments(): #route truyền danh sách đã gom cho giao diện.
+# Màn hình chờ khám và đang khám hiển thị các dịch vụ đăng ký dưới cùng mã đại diện.
+    waiting, in_progress = dao.load_doctor_queue(current_user.employee_id)
     return render_template(
         "doctor/appointments.html",
         doctor_name=g.doctor_name,
-        appointments=dao.load_waiting_appointments(current_user.employee_id),
-        in_progress_appointments=dao.load_in_progress_appointments(current_user.employee_id),
+        appointments=waiting,
+        in_progress_appointments=in_progress,
         completed_appointments=dao.load_completed_appointments(current_user.employee_id),
         csrf_token=doctor_csrf_token(),
     )
@@ -172,6 +199,8 @@ def call_appointment(appointment_id):
 
     if status is None:
         abort(404, description="Không tìm thấy lịch khám.")
+    if status == "VISIT_CONFLICT":
+        abort(409, description="Ca này đã có dịch vụ được đánh dấu đã khám. Vui lòng đối chiếu phiếu điều trị đã lưu.")
     if status != "DANG_KHAM":
         abort(409, description="Lịch này không còn ở trạng thái chờ khám.")
     return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
@@ -211,6 +240,8 @@ def save_treatment(appointment_id):
     # 3. Chuyển về phiên bản đã lưu. Gửi lại POST chỉ mở lại phiếu đã hoàn tất.
     if status is None:
         abort(404, description="Không tìm thấy lịch khám.")
+    if status == "VISIT_CONFLICT":
+        abort(409, description="Ca này đã có dịch vụ được đánh dấu đã khám. Vui lòng đối chiếu phiếu điều trị đã lưu.")
     if status != "DA_KHAM":
         abort(409, description="Chỉ lưu phiếu điều trị cho ca đang khám.")
     return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
@@ -222,16 +253,16 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
     appointment = dao.load_doctor_appointment(doctor_id, appointment_id)
     if appointment is None:
         abort(404, description="Không tìm thấy lịch khám.")
-    if appointment.status not in {"DANG_KHAM", "DA_KHAM"}:
+    if appointment["status"] not in {"DANG_KHAM", "DA_KHAM"}:
         abort(409, description="Chỉ mở phiếu điều trị cho ca đang khám hoặc đã khám.")
 
     saved_treatment = None
     service_details = []
     services = []
     consultation_service = None
-    if appointment.status == "DA_KHAM":
+    if appointment["status"] == "DA_KHAM":
         # Phiếu đã hoàn tất dùng dữ liệu và đơn giá đã lưu.
-        saved_treatment = dao.load_doctor_treatment(doctor_id, appointment_id)
+        saved_treatment = dao.load_doctor_treatment(doctor_id, appointment["code"])
         if saved_treatment is None:
             abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
         service_details = dao.load_treatment_details(saved_treatment.id)
@@ -248,7 +279,7 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
         doctor_name=g.doctor_name,
         appointment=appointment,
         csrf_token=doctor_csrf_token(),
-        history=dao.load_patient_treatment_history(appointment.patient_id, appointment_id),
+        history=dao.load_patient_treatment_history(appointment["patient_id"], appointment["code"]),
         saved_treatment=saved_treatment,
         service_details=service_details,
         consultation_service=consultation_service,
@@ -316,9 +347,9 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
         appointment = dao.load_doctor_appointment(doctor_id, appointment_id)
         if appointment is None:
             abort(404, description="Không tìm thấy lịch khám.")
-        if appointment.status != "DA_KHAM":
+        if appointment["status"] != "DA_KHAM":
             abort(409, description="Chỉ kê thuốc sau khi phiếu điều trị đã được lưu.")
-        treatment = dao.load_doctor_treatment(doctor_id, appointment_id)
+        treatment = dao.load_doctor_treatment(doctor_id, appointment["code"])
         if treatment is None:
             abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
 

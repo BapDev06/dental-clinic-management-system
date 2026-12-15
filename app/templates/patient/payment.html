@@ -1,0 +1,72 @@
+{% extends 'patient/base.html' %}
+
+{% block title %}Thanh toán - Nha Khoa TNT{% endblock %}
+
+{% block content %}
+<div class="row g-4 align-items-start py-2">
+    <div class="col-lg-6">
+        <span class="badge bg-dark rounded-pill px-3 py-2 mb-3">Thanh toán hóa đơn</span>
+        <h2 class="fw-bold text-dark mb-3">Lời cảm ơn!</h2>
+        <p class="text-secondary mb-4" style="max-width: 440px;">
+            Nha khoa TNT xin chân thành cảm ơn quý khách đã tin tưởng và lựa chọn dịch vụ của chúng tôi.<br>
+            Chúc quý khách luôn khỏe mạnh và tự tin với nụ cười rạng rỡ!
+        </p>
+
+        <div class="bg-white border border-dark-subtle rounded-3 shadow-sm mt-4">
+            <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark">Thông tin hóa đơn</span>
+                {% if not invoice %}
+                <small class="text-secondary">Chờ bác sĩ hoàn tất khám</small>
+                {% endif %}
+            </div>
+            <div class="px-4 py-2">
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="text-secondary">Mã lịch khám</span>
+                    <span class="fw-medium text-dark">{{ invoice.appointment_id if invoice else '-' }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="text-secondary">Họ và tên</span>
+                    <span class="fw-medium text-dark">{{ invoice.patient_name if invoice else '-' }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="text-secondary">Dịch vụ</span>
+                    <span class="fw-medium text-dark">
+                        {{ "{:,.0f}".format(invoice.service_amount).replace(",", ".") if invoice else '-' }}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="text-secondary">Thuốc</span>
+                    <span class="fw-medium text-dark">
+                        {{ "{:,.0f}".format(invoice.medicine_amount).replace(",", ".") if invoice else '-' }}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="text-secondary">Thuế VAT (10%)</span>
+                    <span class="fw-medium text-dark">
+                        {{ "{:,.0f}".format(invoice.vat_amount).replace(",", ".") if invoice else '-' }}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-3">
+                    <span class="fw-bold text-dark">Tổng thanh toán</span>
+                    <span class="fw-bold text-dark">
+                        {{ "{:,.0f}".format(invoice.total_amount).replace(",", ".") ~ 'VND' if invoice else '-' }}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 offset-lg-1">
+        <div class="bg-white border border-dark-subtle rounded-3 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-bottom fw-bold text-dark">
+                QR thanh toán
+            </div>
+            <div>
+                <img src="{{ url_for('static', filename='images/1795767513919_8546939462523402899_g6107811719035013068_08dffc8ccab588edc9fe85f3cd6fa010.jpg') }}"
+                     alt="QR thanh toán MoMo"
+                     class="img-fluid w-100 d-block">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
