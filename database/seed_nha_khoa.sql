@@ -1,6 +1,6 @@
 SET NAMES utf8mb4;
 
-USE dental_clinic_db;
+-- Chạy python -m database.import_seed để nhập vào database được chọn bằng DB_NAME.
 
 INSERT INTO benh_nhan (maBN, hoTen, gioiTinh, diaChi, SDT, email, ngaySinh) VALUES
     ('BN01', 'Lê Hà', 'Nữ', 'Quận 1, TP.HCM', '0901234567', 'leha@example.com', '2006-07-31'),
@@ -40,27 +40,27 @@ INSERT INTO thu_ngan (maNV, caLamViec) VALUES
 INSERT INTO quan_ly (maNV, ngayBoNhiem) VALUES
     ('QL01', '2024-01-10');
 
--- MAT KHAU MAC DINH LA 1, KHONG CO BAM
+-- Trình nhập Python truyền bản băm của mật khẩu demo vào phiên MySQL này.
 INSERT INTO tai_khoan (maTK, tenTK, matKhau, vaiTro, maBN, maNV) VALUES
-    ('TK01', 'leha', '1', 'benh-nhan', 'BN01', NULL),
-    ('TK02', 'luongthanhtuan', '1', 'benh-nhan', 'BN04', NULL),
-    ('TK03', 'ngonhattuan', '1', 'bac-si', NULL, 'BS01'),
-    ('TK04', 'bs.thanhtuan', '1', 'bac-si', NULL, 'BS02'),
-    ('TK05', 'lenhannghia', '1', 'thu-ngan', NULL, 'TN01'),
-    ('TK06', 'luongnhatnghia', '1', 'quan-ly', NULL, 'QL01'),
-    ('TK07', 'bn02', '1', 'benh-nhan', 'BN02', NULL),
-    ('TK08', 'bn03', '1', 'benh-nhan', 'BN03', NULL),
-    ('TK09', 'bn05', '1', 'benh-nhan', 'BN05', NULL),
-    ('TK10', 'bn06', '1', 'benh-nhan', 'BN06', NULL),
-    ('TK11', 'bn07', '1', 'benh-nhan', 'BN07', NULL),
-    ('TK12', 'bn08', '1', 'benh-nhan', 'BN08', NULL),
-    ('TK13', 'bn09', '1', 'benh-nhan', 'BN09', NULL),
-    ('TK14', 'bn10', '1', 'benh-nhan', 'BN10', NULL),
-    ('TK15', 'bs03', '1', 'bac-si', NULL, 'BS03'),
-    ('TK16', 'bs04', '1', 'bac-si', NULL, 'BS04'),
-    ('TK17', 'bs05', '1', 'bac-si', NULL, 'BS05'),
-    ('TK18', 'tn02', '1', 'thu-ngan', NULL, 'TN02'),
-    ('TK19', 'tn03', '1', 'thu-ngan', NULL, 'TN03');
+    ('TK01', 'leha', @seed_password_hash, 'benh-nhan', 'BN01', NULL),
+    ('TK02', 'luongthanhtuan', @seed_password_hash, 'benh-nhan', 'BN04', NULL),
+    ('TK03', 'ngonhattuan', @seed_password_hash, 'bac-si', NULL, 'BS01'),
+    ('TK04', 'bs.thanhtuan', @seed_password_hash, 'bac-si', NULL, 'BS02'),
+    ('TK05', 'lenhannghia', @seed_password_hash, 'thu-ngan', NULL, 'TN01'),
+    ('TK06', 'luongnhatnghia', @seed_password_hash, 'quan-ly', NULL, 'QL01'),
+    ('TK07', 'bn02', @seed_password_hash, 'benh-nhan', 'BN02', NULL),
+    ('TK08', 'bn03', @seed_password_hash, 'benh-nhan', 'BN03', NULL),
+    ('TK09', 'bn05', @seed_password_hash, 'benh-nhan', 'BN05', NULL),
+    ('TK10', 'bn06', @seed_password_hash, 'benh-nhan', 'BN06', NULL),
+    ('TK11', 'bn07', @seed_password_hash, 'benh-nhan', 'BN07', NULL),
+    ('TK12', 'bn08', @seed_password_hash, 'benh-nhan', 'BN08', NULL),
+    ('TK13', 'bn09', @seed_password_hash, 'benh-nhan', 'BN09', NULL),
+    ('TK14', 'bn10', @seed_password_hash, 'benh-nhan', 'BN10', NULL),
+    ('TK15', 'bs03', @seed_password_hash, 'bac-si', NULL, 'BS03'),
+    ('TK16', 'bs04', @seed_password_hash, 'bac-si', NULL, 'BS04'),
+    ('TK17', 'bs05', @seed_password_hash, 'bac-si', NULL, 'BS05'),
+    ('TK18', 'tn02', @seed_password_hash, 'thu-ngan', NULL, 'TN02'),
+    ('TK19', 'tn03', @seed_password_hash, 'thu-ngan', NULL, 'TN03');
 
 INSERT INTO dich_vu (maDV, tenDichVu, chiPhi) VALUES
     ('DV01', 'Khám & Tư vấn tổng quát', 100000),

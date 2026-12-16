@@ -48,7 +48,7 @@ def validate_form_token(csrf_token):
 
 @app.route("/")
 @app.route("/login", methods=["GET", "POST"])
-def login_my_user():
+def login_my_user(): #giúp Flask-Login ghi nhận người dùng đã đăng nhập.
     csrf_token = get_form_token("login_csrf_token")
     err_msg = None
     if request.method == "POST":

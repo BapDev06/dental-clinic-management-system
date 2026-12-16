@@ -1,4 +1,4 @@
--- database/schema_nha_khoa.sql — Tạo cơ sở dữ liệu MySQL và 15 bảng nghiệp vụ cùng các ràng buộc dữ liệu.
+-- database/schema_nha_khoa.sql — Tạo cơ sở dữ liệu MySQL và 17 bảng nghiệp vụ cùng các ràng buộc dữ liệu.
 
 CREATE DATABASE IF NOT EXISTS dental_clinic_db 
 CHARACTER SET utf8mb4 

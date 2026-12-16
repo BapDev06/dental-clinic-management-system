@@ -53,6 +53,10 @@ def import_seed(connection, password_hash):
         raise ValueError("Không tìm thấy định nghĩa bảng trong schema_nha_khoa.sql.")
 
     seed_sql = Path(__file__).with_name("seed_nha_khoa.sql").read_text(encoding="utf-8")
+    # Tránh chuyển sang database khác sau khi vừa kiểm tra database đích còn trống.
+    if any(re.search(r"(?im)(?:^|;)\s*USE\b", sql) for sql in (table_sql, seed_sql)):
+        raise ValueError("Script nhập dữ liệu không được đổi database bằng USE. Hãy chọn DB_NAME.")
+
     with connection.connection.cursor() as cursor:
         # Dùng database của kết nối. Bỏ qua các bảng đã được tạo ở lần cài trước.
         if not required.issubset(tables):
@@ -62,6 +66,12 @@ def import_seed(connection, password_hash):
         # Truyền bản băm vào phiên MySQL rồi kiểm tra kết quả của mọi câu INSERT.
         cursor.execute("SET @seed_password_hash = %s", (password_hash,))
         execute_script(cursor, seed_sql)
+
+        # Nếu một dòng SQL bỏ qua bản băm, hủy cả giao dịch nhập dữ liệu.
+        cursor.execute("SELECT COUNT(*), SUM(BINARY matKhau = BINARY %s) FROM tai_khoan", (password_hash,))
+        total, matched = cursor.fetchone()
+        if not total or matched != total:
+            raise ValueError("Hãy kiểm tra @seed_password_hash của các tài khoản trong seed_nha_khoa.sql.")
 
 
 # Nhận mật khẩu demo khi mình nhập và băm bằng generate_password_hash()
