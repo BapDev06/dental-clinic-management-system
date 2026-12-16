@@ -57,7 +57,7 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | --- | --- |
 | [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
 | [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
-| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo cho 15 bảng. Trình nhập Python tạo bản băm rồi chạy file này. |
+| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo cho 17 bảng. Trình nhập Python tạo bản băm rồi chạy file này. |
 | [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
 | [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
 
@@ -135,7 +135,9 @@ Bật MySQL Server. Tại thư mục gốc dự án, trong terminal đã kích h
 python -m database.import_seed
 ```
 
-Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn thiếu. Tài khoản MySQL cần có quyền tạo những mục chưa tồn tại. Khi terminal hỏi mật khẩu demo, nhập mật khẩu sẽ dùng để đăng nhập web. Python tự tạo bản băm và nhập 15 bảng trong một giao dịch. Chạy lệnh Python này để nhập tài khoản, vì `seed_nha_khoa.sql` cần bản băm do trình nhập cung cấp.
+Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn thiếu. Tài khoản MySQL cần có quyền tạo những mục chưa tồn tại. Khi terminal hiện tên database đích, hãy kiểm tra tên rồi nhập mật khẩu đăng nhập web dùng chung cho 19 tài khoản demo. Python băm mật khẩu và nhập dữ liệu cho 17 bảng trong một giao dịch.
+
+Chỉ chạy lệnh trên khi thiết lập database trống. File `seed_nha_khoa.sql` cần biến `@seed_password_hash` do Python cung cấp trong cùng phiên MySQL, nên chạy riêng file này trong Workbench có thể khiến dữ liệu chỉ được nhập một phần.
 
 Nếu database đã có dữ liệu, trình nhập sẽ dừng. Để giữ dữ liệu cũ và thử bộ mới, có thể đặt `$env:DB_NAME = "dental_clinic_seed_test"` trong terminal rồi chạy lệnh nhập. Chạy Flask trong cùng terminal hoặc đặt `DB_NAME` giống nhau trong cấu hình Run của IDE.
 
