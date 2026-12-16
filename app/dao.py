@@ -47,7 +47,7 @@ def _next_registration_id(model, prefix):
         number += 1
     return f"{prefix}{number:02d}"
 
-
+# Băm mật khẩu trước khi lưu vào cơ sở dữ liệu. Nếu tên đăng nhập đã tồn tại, sẽ ném ra lỗi IntegrityError.
 def register_patient_account(full_name, username, password):
     password_hash = generate_password_hash(password)
 
