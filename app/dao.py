@@ -153,11 +153,23 @@ def load_doctor_queue(doctor_id):
 
 
 def load_completed_appointments(doctor_id):
-    # Chỉ liệt kê ca đã hoàn tất có phiếu của bác sĩ này để có thể quay lại kê thuốc.
+    # Mỗi lịch chỉ có một phiếu. Nối thêm bảng dịch vụ ở đây sẽ lặp phiếu theo số dịch vụ.
     query = (
-        _doctor_appointment_query(doctor_id)
-        .join(Treatment, Treatment.appointment_id == Appointment.id)
-        .where(Appointment.status == "DA_KHAM", Treatment.doctor_id == doctor_id)
+        db.select(
+            Appointment.id.label("code"),
+            Patient.name.label("patient_name"),
+            Appointment.date.label("date"),
+        )
+        .select_from(Treatment)
+        .join(Appointment, Appointment.id == Treatment.appointment_id)
+        .join(Patient, Patient.id == Appointment.patient_id)
+        .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
+        # Bác sĩ phải được phân công cho lịch và là người lập phiếu.
+        .where(
+            Appointment.status == "DA_KHAM",
+            AppointmentDoctor.doctor_id == doctor_id,
+            Treatment.doctor_id == doctor_id,
+        )
         .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id)
     )
     return db.session.execute(query).mappings().all()
