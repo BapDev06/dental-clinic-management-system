@@ -13,7 +13,7 @@
     {% set prescription_link = treatment_link %}
 {% else %}
     {% set treatment_link = url_for("treatment", appointment_id=appointment.code) %}
-    {% set prescription_link = url_for("prescription", appointment_id=appointment.code) if saved_treatment or not on_treatment else none %}
+    {% set prescription_link = url_for("prescription", appointment_id=appointment.code) if not on_treatment or (saved_treatment and appointment.status == "DA_KHAM") else none %}
 {% endif %}
 {% set nav_items = [
     ("Danh sách chờ khám", url_for("appointments"), on_list),
