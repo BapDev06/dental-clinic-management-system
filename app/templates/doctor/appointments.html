@@ -28,10 +28,15 @@
                 <td>{{ appointment.service_name }}</td>
                 <td class="text-nowrap">Chờ khám</td>
                 <td>
+                    {% if appointment.call_block_reason %}
+                    <button type="button" class="btn btn-secondary btn-sm text-nowrap" disabled>Gọi khám</button>
+                    <div class="small text-body-secondary mt-1">{{ appointment.call_block_reason }}</div>
+                    {% else %}
                     <form method="post" action="{{ url_for('call_appointment', appointment_id=appointment.code) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <button type="submit" class="btn btn-dark btn-sm text-nowrap">Gọi khám</button>
                     </form>
+                    {% endif %}
                 </td>
             </tr>
             {% else %}

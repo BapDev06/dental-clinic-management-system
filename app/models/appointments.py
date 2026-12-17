@@ -43,6 +43,8 @@ class Appointment(db.Model):
     time = db.Column("gioKham", db.Time, nullable=False)
     status = db.Column("trangThai", db.String(30), nullable=False)
     patient_id = db.Column("maBN", db.String(20), db.ForeignKey("benh_nhan.maBN"), nullable=False)
+    # Cột đã có trong lich_kham, để trống khi chưa có thu ngân xử lý.
+    cashier_id = db.Column("maThuNgan", db.String(20))
 
     patient = db.relationship("Patient", backref="appointments")
     service_items = db.relationship(

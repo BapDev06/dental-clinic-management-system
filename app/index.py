@@ -173,8 +173,8 @@ def logout_doctor():
 
 @app.route("/doctor/appointments", methods=["GET"])
 @doctor_required
-def appointments(): #route truyền danh sách đã gom cho giao diện.
-# Màn hình chờ khám và đang khám hiển thị các dịch vụ đăng ký dưới cùng mã đại diện.
+def appointments():
+    # Hiển thị một dòng cho mỗi mã lịch, kèm tất cả dịch vụ đã đăng ký.
     waiting, in_progress = dao.load_doctor_queue(current_user.employee_id)
     return render_template(
         "doctor/appointments.html",
@@ -193,16 +193,15 @@ def call_appointment(appointment_id):
 
     try:
         status = dao.start_appointment(current_user.employee_id, appointment_id)
+    except dao.AppointmentCallError as error:
+        db.session.rollback()
+        abort(409, description=str(error))
     except SQLAlchemyError:
         db.session.rollback()
         abort(503, description="Chưa cập nhật được lịch khám. Vui lòng thử lại.")
 
     if status is None:
         abort(404, description="Không tìm thấy lịch khám.")
-    if status == "VISIT_CONFLICT":
-        abort(409, description="Ca này đã có dịch vụ được đánh dấu đã khám. Vui lòng đối chiếu phiếu điều trị đã lưu.")
-    if status != "DANG_KHAM":
-        abort(409, description="Lịch này không còn ở trạng thái chờ khám.")
     return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
 
 
@@ -226,7 +225,7 @@ def save_treatment(appointment_id):
 
     # 2. Gọi nghiệp vụ lưu phiếu. Nếu có lỗi, trả lại form cùng dữ liệu đã nhập.
     try:
-        status = complete_treatment(current_user.employee_id, appointment_id, **form)
+        status, new_treatment_id = complete_treatment(current_user.employee_id, appointment_id, **form)
     except TreatmentFormError as error:
         db.session.rollback()
         return render_treatment_page(appointment_id, form=form, error=str(error), status_code=400)
@@ -240,10 +239,12 @@ def save_treatment(appointment_id):
     # 3. Chuyển về phiên bản đã lưu. Gửi lại POST chỉ mở lại phiếu đã hoàn tất.
     if status is None:
         abort(404, description="Không tìm thấy lịch khám.")
-    if status == "VISIT_CONFLICT":
-        abort(409, description="Ca này đã có dịch vụ được đánh dấu đã khám. Vui lòng đối chiếu phiếu điều trị đã lưu.")
-    if status != "DA_KHAM":
+    if status not in ("DA_KHAM", "ALREADY_SAVED"):
         abort(409, description="Chỉ lưu phiếu điều trị cho ca đang khám.")
+
+    # Chỉ thông báo một lần cho đúng phiếu vừa được ghi thành công.
+    if new_treatment_id:
+        flash(f"Lưu phiếu điều trị {new_treatment_id} thành công.", f"treatment_{new_treatment_id}")
     return redirect(url_for("treatment", appointment_id=appointment_id), code=303)
 
 
@@ -256,16 +257,17 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
     if appointment["status"] not in {"DANG_KHAM", "DA_KHAM"}:
         abort(409, description="Chỉ mở phiếu điều trị cho ca đang khám hoặc đã khám.")
 
-    saved_treatment = None
+    # Kiểm tra phiếu cả khi lịch chưa cập nhật trạng thái. Chỉ tác giả được xem.
+    saved_treatment = dao.load_appointment_treatment(appointment["code"])
     service_details = []
     services = []
     consultation_service = None
-    if appointment["status"] == "DA_KHAM":
-        # Phiếu đã hoàn tất dùng dữ liệu và đơn giá đã lưu.
-        saved_treatment = dao.load_doctor_treatment(doctor_id, appointment["code"])
-        if saved_treatment is None:
-            abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
+    if saved_treatment is not None:
+        if saved_treatment.doctor_id != doctor_id:
+            abort(404, description="Không tìm thấy phiếu điều trị.")
         service_details = dao.load_treatment_details(saved_treatment.id)
+    elif appointment["status"] == "DA_KHAM":
+        abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
     else:
         # Khi đang khám, dùng danh mục hiện tại để bác sĩ chọn dịch vụ thực hiện.
         for service in dao.load_clinic_services():
@@ -317,7 +319,7 @@ def save_prescription(appointment_id):
 
     # 2. Gọi nghiệp vụ lưu đơn. Nếu thất bại, rollback trước khi dựng lại form.
     try:
-        status = prescription_service.save_prescription(
+        status, new_prescription_id = prescription_service.save_prescription(
             current_user.employee_id, appointment_id, rows, instructions
         )
     except prescription_service.PrescriptionFormError as error:
@@ -335,8 +337,14 @@ def save_prescription(appointment_id):
     # 3. Mở lại bản đã lưu. Gửi lặp cùng ca vẫn dẫn về đơn cũ.
     if status == "NOT_FOUND":
         abort(404, description="Không tìm thấy phiếu điều trị.")
+    if status == "INVOICED":
+        db.session.rollback()
+        return render_prescription_page(appointment_id, status_code=409)
     if status != "SAVED":
         abort(409, description="Chỉ kê thuốc sau khi phiếu điều trị đã được lưu.")
+    # Gửi lại đơn cũ sẽ không có mã mới nên không báo thành công lần nữa.
+    if new_prescription_id:
+        flash(f"Lưu phiếu kê thuốc {new_prescription_id} thành công.", f"prescription_{new_prescription_id}")
     return redirect(url_for("prescription", appointment_id=appointment_id), code=303)
 
 
@@ -358,11 +366,15 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
         saved_prescription = dao.load_prescription(treatment.id)
         medications = []
         details = []
+        # Đơn cũ luôn xem được. Chỉ kiểm tra hóa đơn khi chuẩn bị kê mới.
+        lock_reason = None
         if saved_prescription:
             if saved_prescription.doctor_id != doctor_id:
                 abort(404, description="Không tìm thấy phiếu kê thuốc.")
             details = dao.load_prescription_details(saved_prescription.id)
         else:
+            lock_reason = prescription_service.prescription_lock_reason(treatment.id)
+        if not saved_prescription and not lock_reason:
             today = prescription_service.clinic_date()
             medications = [
                 (item, prescription_service.medication_rejection(item, today))
@@ -375,7 +387,7 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
     return render_template(
         "doctor/prescription.html", doctor_name=g.doctor_name, appointment=appointment,
         treatment=treatment, treatment_services=treatment_services,
-        saved_prescription=saved_prescription, medications=medications,
+        saved_prescription=saved_prescription, medications=medications, lock_reason=lock_reason,
         details=details, rows=rows or [dict.fromkeys(PRESCRIPTION_FIELDS, "")],
         instructions=instructions, csrf_token=doctor_csrf_token(), error=error,
     ), status_code

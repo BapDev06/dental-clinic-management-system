@@ -5,6 +5,11 @@
 {% block title %}Phiếu điều trị{% endblock %}
 
 {% block content %}
+{% if saved_treatment %}
+    {% for message in get_flashed_messages(category_filter=["treatment_" ~ saved_treatment.id]) %}
+    <div class="alert alert-success" role="status">{{ message }}</div>
+    {% endfor %}
+{% endif %}
 <section class="card rounded-3 shadow-sm" aria-labelledby="appointment-details-title">
     <h2 class="card-header h6" id="appointment-details-title">Thông tin lần khám</h2>
     <div class="card-body">
@@ -18,7 +23,7 @@
             <dt class="col-sm-3">Dịch vụ đăng ký</dt>
             <dd class="col-sm-9">{{ appointment.service_name }}</dd>
             <dt class="col-sm-3">Trạng thái</dt>
-            <dd class="col-sm-9">{{ "Đã khám" if saved_treatment else "Đang khám" }}</dd>
+            <dd class="col-sm-9">{{ "Đã khám" if appointment.status == "DA_KHAM" else "Đang khám" }}</dd>
         </dl>
     </div>
 </section>
@@ -91,9 +96,15 @@
         {% endif %}
     </div>
 </section>
+{% if appointment.status == "DA_KHAM" %}
 <a class="btn btn-dark mt-3" href="{{ url_for('prescription', appointment_id=appointment.code) }}">
     Mở phiếu kê thuốc
 </a>
+{% else %}
+<p class="alert alert-warning mt-3" role="alert">
+    Phiếu {{ saved_treatment.id }} đã được lưu nhưng lịch vẫn đang khám. Vui lòng đối chiếu trạng thái lịch trước khi kê thuốc.
+</p>
+{% endif %}
 {% else %}
 {# 3. Ca đang khám mới có form. Khi lỗi, dùng lại dữ liệu route trả về. #}
 {% if error %}

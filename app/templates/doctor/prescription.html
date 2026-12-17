@@ -29,7 +29,10 @@
         </label>
         <label>
             <span>Đơn vị liều dùng</span>
-            <input name="dose_unit" class="form-control" maxlength="30" value="{{ row.dose_unit }}" required>
+            <input name="dose_unit" class="form-control" list="dose-unit-options"
+                   placeholder="VD: viên/ngày, lần/ngày" maxlength="30" required
+                   pattern=".*\p{L}.*" title="Đơn vị phải có chữ cái, ví dụ viên/ngày."
+                   value="{{ row.dose_unit }}">
         </label>
         <label>
             <span>Số ngày</span>
@@ -82,6 +85,9 @@
 </section>
 
 {% if saved_prescription %}
+{% for message in get_flashed_messages(category_filter=["prescription_" ~ saved_prescription.id]) %}
+<div class="alert alert-success mt-3" role="status">{{ message }}</div>
+{% endfor %}
 {# 2. Đơn đã lưu hiển thị đơn giá ghi trong chi tiết đơn thuốc. #}
 <section aria-labelledby="saved-prescription-title">
     <h2 class="rx-divider" id="saved-prescription-title">Đơn đã lưu · {{ saved_prescription.prescribed_on.strftime("%d/%m/%Y") }}</h2>
@@ -112,6 +118,9 @@
         <p class="fw-semibold mt-3 mb-1">Lời dặn</p>
         <p class="mb-0 rx-instructions">{{ saved_prescription.instructions or "Chưa có lời dặn." }}</p>
 </section>
+{% elif lock_reason %}
+<div class="alert alert-warning mt-3" role="alert">{{ lock_reason }}</div>
+<a class="btn btn-outline-dark" href="{{ url_for('treatment', appointment_id=appointment.code) }}">Xem phiếu điều trị</a>
 {% else %}
 {# 3. Dùng lại dữ liệu từ form khi Flask từ chối hoặc chưa lưu được. #}
 {% if error %}
@@ -122,6 +131,15 @@
     <section aria-labelledby="medications-form-title">
         <h2 class="rx-divider" id="medications-form-title">Kê thuốc</h2>
         <div class="rx-form-body">
+            {# Các dòng thuốc dùng chung gợi ý. Bác sĩ vẫn có thể nhập đơn vị khác. #}
+            <datalist id="dose-unit-options">
+                <option value="viên/ngày"></option>
+                <option value="viên/lần"></option>
+                <option value="lần/ngày"></option>
+                <option value="gói/ngày"></option>
+                <option value="giọt/lần"></option>
+                <option value="ml/lần"></option>
+            </datalist>
             <div data-prescription-rows>
                 {% for row in rows %}
                 {{ medication_row(row) }}

@@ -14,8 +14,10 @@ from .models.appointments import (
     Employee,
     Patient,
 )
+from .models.invoices import Invoice
 from .models.prescriptions import Medication, Prescription, PrescriptionDetail
 from .models.treatments import Treatment, TreatmentDetail
+from .services import clinic
 
 
 def load_account(account_id):
@@ -115,40 +117,51 @@ def _doctor_appointment_query(doctor_id):
 DOCTOR_QUEUE_STATES = ("CHO_KHAM", "DANG_KHAM")
 
 
-def _doctor_slot_filters(slot):
-    return (
-        Appointment.patient_id == slot.patient_id,
-        Appointment.date == slot.date,
-        Appointment.time == slot.time,
-    )
+class AppointmentCallError(ValueError):
+    """Lịch chưa đủ điều kiện để bác sĩ gọi khám."""
 
 
-def _doctor_visit_summary(rows, primary):
-    visit = dict(primary)
-    services = [row.service_name for row in rows if row.service_name]
-    visit["service_name"] = ", ".join(dict.fromkeys(services))
-    if any(row.status == "DANG_KHAM" for row in rows):
-        visit["status"] = "DANG_KHAM"
+def _call_block_reason(appointment, today):
+    # Dùng cùng một quy tắc khi hiển thị nút và khi xử lý yêu cầu gọi khám.
+    if appointment.status != "CHO_KHAM":
+        return "Lịch này không còn ở trạng thái chờ khám."
+    if appointment.date > today:
+        return "Chưa đến ngày khám."
+    if appointment.date < today:
+        return "Đã quá ngày khám."
+    # Tạm cho gọi trực tiếp lịch chờ khám đúng ngày đến khi có luồng tiếp nhận của thu ngân.
+    return None
+
+
+def _doctor_visit_summary(rows):
+    # Mỗi dòng là một dịch vụ đăng ký của cùng mã lịch.
+    visit = dict(rows[0])
+    visit["service_name"] = ", ".join(row.service_name for row in rows if row.service_name)
     return visit
 
 
-"""Gom các dòng có cùng bệnh nhân, ngày và giờ.
-Hàm lấy mã nhỏ nhất làm mã đại diện và nối tên các dịch vụ để hiển thị trên một dòng."""
 def load_doctor_queue(doctor_id):
+    """Mỗi mã lịch xuất hiện một lần, kể cả khi có nhiều dịch vụ."""
     query = (
         _doctor_appointment_query(doctor_id)
         .where(Appointment.status.in_(DOCTOR_QUEUE_STATES))
-        .order_by(Appointment.date, Appointment.time, db.func.length(Appointment.id), Appointment.id)
+        .order_by(Appointment.date, Appointment.time, db.func.length(Appointment.id),
+                  Appointment.id, AppointmentService.service_id)
     )
     groups = {}
     for row in db.session.execute(query).mappings():
-        groups.setdefault((row.patient_id, row.date, row.time), []).append(row)
+        #Gom các dịch vụ có cùng mã lịch maLK
+        groups.setdefault(row.code, []).append(row)
 
+    today = clinic.clinic_date()
     waiting, in_progress = [], []
     for rows in groups.values():
-        visit = _doctor_visit_summary(rows, rows[0])
-        target = in_progress if visit["status"] == "DANG_KHAM" else waiting
-        target.append(visit)
+        visit = _doctor_visit_summary(rows)
+        if visit["status"] == "DANG_KHAM":
+            in_progress.append(visit)
+        else:
+            visit["call_block_reason"] = _call_block_reason(rows[0], today)
+            waiting.append(visit)
     return waiting, in_progress
 
 
@@ -176,89 +189,40 @@ def load_completed_appointments(doctor_id):
 
 
 def load_doctor_appointment(doctor_id, appointment_id):
-    query = _doctor_appointment_query(doctor_id)
-    selected = db.session.execute(query.where(Appointment.id == appointment_id)).mappings().first()
-    if selected is None:
-        return None
-    if selected.status not in (*DOCTOR_QUEUE_STATES, "DA_KHAM"):
-        return dict(selected)
-
-    states = ("DA_KHAM",) if selected.status == "DA_KHAM" else DOCTOR_QUEUE_STATES
-    slot_query = query.where(*_doctor_slot_filters(selected), Appointment.status.in_(states)).order_by(
-        db.func.length(Appointment.id), Appointment.id
+    # Chỉ lấy dịch vụ của mã lịch trên URL và bác sĩ được phân công.
+    query = (
+        _doctor_appointment_query(doctor_id)
+        .where(Appointment.id == appointment_id)
+        .order_by(AppointmentService.service_id)
     )
-    rows = db.session.execute(slot_query).mappings().all()
-    if selected.status == "DA_KHAM":
-        saved_code = _single_treated_appointment_code(doctor_id, [row.code for row in rows])
-        if saved_code is None:
-            return dict(selected)
-        primary = next((row for row in rows if row.code == saved_code), rows[0])
-    else:
-        primary = rows[0]
-    return _doctor_visit_summary(rows, primary)
+    rows = db.session.execute(query).mappings().all()
+    return _doctor_visit_summary(rows) if rows else None
 
 
-def _single_treated_appointment_code(doctor_id, codes, *, for_update=False):
-    query = db.select(Treatment.appointment_id).where(
-        Treatment.appointment_id.in_(codes), Treatment.doctor_id == doctor_id
-    )
-    if for_update:
-        query = query.with_for_update()
-    saved_codes = db.session.scalars(query).all()
-    return saved_codes[0] if len(saved_codes) == 1 else None
-
-
-"""Khóa các dòng của cùng ca trong lúc cập nhật.
-Khi bấm Gọi khám, toàn bộ ca chuyển sang DANG_KHAM cùng nhau"""
 def lock_doctor_visit(doctor_id, appointment_id):
-    slot = db.session.execute(
-        db.select(Appointment.id, Appointment.patient_id, Appointment.date, Appointment.time)
-        .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
-        .where(Appointment.id == appointment_id, AppointmentDoctor.doctor_id == doctor_id)
-    ).first()
-    if slot is None:
-        return None, []
-
-    rows = db.session.scalars(
+    """Khóa đúng lịch của bác sĩ trước khi gọi khám, lưu điều trị hoặc kê thuốc."""
+    query = (
         db.select(Appointment)
         .join(AppointmentDoctor, AppointmentDoctor.appointment_id == Appointment.id)
-        .where(AppointmentDoctor.doctor_id == doctor_id, *_doctor_slot_filters(slot))
-        .order_by(Appointment.id)
+        .where(Appointment.id == appointment_id, AppointmentDoctor.doctor_id == doctor_id)
         .with_for_update()
         .execution_options(populate_existing=True)
-    ).all()
-    selected = next((row for row in rows if row.id == slot.id), None)
-    if selected is None:
-        return None, []
-
-    completed = [row for row in rows if row.status == "DA_KHAM"]
-    if selected.status == "DA_KHAM":
-        saved_code = _single_treated_appointment_code(
-            doctor_id, [row.id for row in completed], for_update=True
-        )
-        primary = next((row for row in completed if row.id == saved_code), selected)
-        return primary, [primary]
-    if selected.status not in DOCTOR_QUEUE_STATES:
-        return selected, [selected]
-    if completed:
-        return selected, []
-
-    active = [row for row in rows if row.status in DOCTOR_QUEUE_STATES]
-    primary = min(active, key=lambda row: (len(row.id), row.id))
-    return primary, active
+    )
+    return db.session.scalar(query)
 
 
 def start_appointment(doctor_id, appointment_id):
-    appointment, visit_rows = lock_doctor_visit(doctor_id, appointment_id)
+    appointment = lock_doctor_visit(doctor_id, appointment_id)
     if appointment is None:
         return None
-    if not visit_rows:
-        return "VISIT_CONFLICT"
-    if appointment.status not in DOCTOR_QUEUE_STATES:
-        return appointment.status
 
-    for row in visit_rows:
-        row.status = "DANG_KHAM"
+    # Kiểm tra lại sau khi khóa vì ngày hoặc trạng thái có thể đã thay đổi.
+    reason = _call_block_reason(appointment, clinic.clinic_date())
+    if reason:
+        raise AppointmentCallError(reason)
+
+    # Các lịch khác vẫn giữ nguyên trạng thái, kể cả khi trùng giờ.
+    appointment.status = "DANG_KHAM"
     db.session.commit()
     return "DANG_KHAM"
 
@@ -269,14 +233,20 @@ def load_clinic_services(service_ids=None):
         query = query.where(ClinicService.id.in_(service_ids))
     return db.session.scalars(query).all()
 
-
-def load_doctor_treatment(doctor_id, appointment_id, *, for_update=False):
-    query = db.select(Treatment).where(
-        Treatment.appointment_id == appointment_id, Treatment.doctor_id == doctor_id
-    )
+#Tìm kiếm phiếu điều trị theo mã lịch. Nếu for_update=True, sẽ khóa bản ghi để tránh hai yêu cầu cùng lúc tạo phiếu.
+def load_appointment_treatment(appointment_id, *, for_update=False):
+    # Mỗi mã lịch chỉ được có một phiếu, dù người phụ trách đã thay đổi.
+    query = db.select(Treatment).where(Treatment.appointment_id == appointment_id)
     if for_update:
         query = query.with_for_update()
     return db.session.scalar(query)
+
+
+def load_doctor_treatment(doctor_id, appointment_id, *, for_update=False):
+    treatment = load_appointment_treatment(appointment_id, for_update=for_update)
+    if treatment and treatment.doctor_id == doctor_id:
+        return treatment
+    return None
 
 
 def load_treatment_details(treatment_id):
@@ -295,6 +265,11 @@ def load_treatment_details(treatment_id):
 
 
 def load_patient_treatment_history(patient_id, current_appointment_id):
+    # Lấy mốc thời gian của chính lịch đang xem, kể cả khi mở lại phiếu cũ.
+    current = db.session.get(Appointment, current_appointment_id)
+    if current is None or current.patient_id != patient_id:
+        return []
+
     query = (
         db.select(
             Treatment.id.label("code"),
@@ -310,8 +285,12 @@ def load_patient_treatment_history(patient_id, current_appointment_id):
         .outerjoin(ClinicService, TreatmentDetail.service_id == ClinicService.id)
         .where(
             Appointment.patient_id == patient_id,
-            Appointment.id != current_appointment_id,
             Appointment.status == "DA_KHAM",
+            # Chỉ lấy ngày trước hoặc cùng ngày nhưng giờ khám sớm hơn.
+            db.or_(
+                Appointment.date < current.date,
+                db.and_(Appointment.date == current.date, Appointment.time < current.time),
+            ),
         )
         .order_by(Appointment.date.desc(), Appointment.time.desc(), Treatment.id, TreatmentDetail.service_id)
     )
@@ -362,6 +341,14 @@ def insert_numbered_form(model, prefix, **fields):
             number += 1
             continue
         return form
+
+# Truy vấn trạng thái thanh toán theo mã phiếu điều trị.
+def load_invoice_payment_status(treatment_id, *, for_update=False):
+    """Trả về None nếu phiếu điều trị này chưa có hóa đơn."""
+    query = db.select(Invoice.payment_status).where(Invoice.treatment_id == treatment_id)
+    if for_update:
+        query = query.with_for_update()
+    return db.session.scalar(query)
 
 
 def load_prescription(treatment_id, *, for_update=False):

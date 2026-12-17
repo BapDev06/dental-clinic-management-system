@@ -25,14 +25,20 @@ def insert_numbered_treatment(appointment_id, doctor_id, diagnosis, plan, notes)
 
 
 def complete_treatment(doctor_id, appointment_id, diagnosis, plan, notes, service_ids):
+    """Trả về trạng thái và mã phiếu mới. Khi mở lại phiếu cũ, mã mới là None."""
     # 1. Kiểm tra quyền và trạng thái sau khi khóa lịch, để hai yêu cầu không cùng tạo phiếu.
-    appointment, visit_rows = dao.lock_doctor_visit(doctor_id, appointment_id)
+    appointment = dao.lock_doctor_visit(doctor_id, appointment_id)
     if appointment is None:
-        return None
-    if not visit_rows:
-        return "VISIT_CONFLICT"
-    if not any(row.status == "DANG_KHAM" for row in visit_rows):
-        return appointment.status
+        return None, None
+    if appointment.status != "DANG_KHAM":
+        return appointment.status, None
+
+    # Có thể lịch vẫn là DANG_KHAM dù đã có phiếu. Không tạo lại hoặc ghi đè phiếu cũ.
+    existing = dao.load_appointment_treatment(appointment.id, for_update=True)
+    if existing is not None:
+        if existing.doctor_id != doctor_id:
+            return None, None
+        return "ALREADY_SAVED", None
 
     # 2. Kiểm tra nội dung bắt buộc và giới hạn theo kiểu TEXT của MySQL.
     if not diagnosis or not plan:
@@ -59,7 +65,8 @@ def complete_treatment(doctor_id, appointment_id, diagnosis, plan, notes, servic
     ])
 
     # 5. Ghi chi tiết và trạng thái cùng giao dịch. Route sẽ rollback nếu commit thất bại.
-    for row in visit_rows:
-        row.status = "DA_KHAM"
+    appointment.status = "DA_KHAM"
+    # Giữ mã trước khi commit để không cần đọc lại phiếu sau khi ghi.
+    new_treatment_id = treatment.id
     db.session.commit()
-    return "DA_KHAM"
+    return "DA_KHAM", new_treatment_id

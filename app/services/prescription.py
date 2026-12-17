@@ -1,19 +1,23 @@
 """Kiểm tra danh mục và lưu phiếu kê thuốc cho phiếu điều trị đã hoàn tất."""
 
-from datetime import datetime, timedelta, timezone
-
 from .. import dao
 from .. import db
 from ..models.prescriptions import Prescription, PrescriptionDetail
+from .clinic import clinic_date
 
 
 class PrescriptionFormError(ValueError):
     """Dữ liệu đơn thuốc cần sửa trước khi lưu."""
 
 
-def clinic_date():
-    """Dùng ngày của phòng khám ở Việt Nam để kiểm tra hạn sử dụng."""
-    return datetime.now(timezone(timedelta(hours=7))).date()
+def prescription_lock_reason(treatment_id, *, for_update=False):
+    """Dùng chung quy tắc khi mở biểu mẫu và khi bấm Lưu."""
+    status = dao.load_invoice_payment_status(treatment_id, for_update=for_update)
+    if status == "DaThanhToan":
+        return "Hóa đơn đã thanh toán. Không thể kê thêm thuốc cho lần khám này."
+    if status is not None:
+        return "Thu ngân đã lập hóa đơn nhưng chưa thu tiền. Không thể kê thêm thuốc cho lần khám này."
+    return None
 
 
 def medication_rejection(medication, on_date):
@@ -39,17 +43,21 @@ def positive_int(value, label, row_number):
 
 def save_prescription(doctor_id, appointment_id, rows, instructions):
     # 1. Khóa lịch của đúng bác sĩ để hai yêu cầu cùng ca không thể tạo hai đơn.
-    appointment, _ = dao.lock_doctor_visit(doctor_id, appointment_id)
+    appointment = dao.lock_doctor_visit(doctor_id, appointment_id)
     if appointment is None:
-        return "NOT_FOUND"
+        return "NOT_FOUND", None
     if appointment.status != "DA_KHAM":
-        return "NOT_COMPLETED"
+        return "NOT_COMPLETED", None
     treatment = dao.load_doctor_treatment(doctor_id, appointment.id, for_update=True)
     if treatment is None:
-        return "NOT_FOUND"
+        return "NOT_FOUND", None
     existing = dao.load_prescription(treatment.id, for_update=True)
     if existing is not None:
-        return "SAVED" if existing.doctor_id == doctor_id else "NOT_FOUND"
+        return ("SAVED" if existing.doctor_id == doctor_id else "NOT_FOUND"), None
+
+    # Thu ngân có thể đã lập hóa đơn trong lúc bác sĩ đang nhập thuốc.
+    if prescription_lock_reason(treatment.id, for_update=True):
+        return "INVOICED", None
 
     # 2. Bỏ dòng hoàn toàn trống và đọc danh mục mới nhất theo các mã đã gửi.
     rows = [row for row in rows if any(row.values())]
@@ -74,13 +82,17 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
             raise PrescriptionFormError(f"Dòng {number} ({medication.name}): {reason.lower()}.")
         if medication_id in seen:
             raise PrescriptionFormError(f"Dòng {number}: {medication.name} đã có trong đơn.")
-        if not row["dose_unit"] or len(row["dose_unit"]) > 30:
-            raise PrescriptionFormError(f"Dòng {number}: nhập đơn vị liều dùng tối đa 30 ký tự.")
+        # Chuẩn hóa cả khi gửi trực tiếp tới Flask, ví dụ "lần/ ngày" thành "lần/ngày".
+        dose_unit = "/".join(part.strip() for part in row["dose_unit"].split("/"))
+        if len(dose_unit) > 30 or not any(char.isalpha() for char in dose_unit):
+            raise PrescriptionFormError(
+                f"Dòng {number}: đơn vị liều dùng phải có chữ cái và tối đa 30 ký tự, ví dụ viên/ngày."
+            )
         seen.add(medication_id)
         details.append(PrescriptionDetail(
             medication_id=medication_id,
             dose=positive_int(row["dose"], "liều dùng", number),
-            dose_unit=row["dose_unit"],
+            dose_unit=dose_unit,
             days=positive_int(row["days"], "số ngày", number),
             quantity=positive_int(row["quantity"], "số lượng cấp", number),
             unit_price=medication.price,
@@ -98,5 +110,7 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
     for detail in details:
         detail.prescription_id = prescription.id
     db.session.add_all(details)
+    # Chỉ trả mã phiếu mới khi đã lưu thành công cả đơn lẫn chi tiết.
+    new_prescription_id = prescription.id
     db.session.commit()
-    return "SAVED"
+    return "SAVED", new_prescription_id
