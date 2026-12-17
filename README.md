@@ -112,20 +112,28 @@ Nếu PowerShell chặn kích hoạt, dùng trực tiếp Python của môi trư
 
 Khi đó, thay `python` trong các lệnh chạy bên dưới bằng `.\.venv\Scripts\python.exe`.
 
-### 3. Cấu hình biến môi trường Windows
+### 3. Cấu hình `.env` trên từng máy
 
-Mở **Edit environment variables for your account** trong Start và thêm các biến vào **User variables**.
+Trong thư mục gốc, tạo `.env` từ [`.env.example`](.env.example) nếu máy chưa có file này.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
+```
+
+Mở `.env` trong VS Code hoặc PyCharm, điền mật khẩu MySQL của máy và khóa riêng cho Flask. Lưu file dưới dạng UTF-8. Chỉ chia sẻ `.env.example` với nhóm.
 
 | Biến | Giá trị |
 | --- | --- |
-| `DB_PASSWORD` | Mật khẩu MySQL trên máy này |
-| `SECRET_KEY` | Khóa ngẫu nhiên để Flask ký phiên đăng nhập |
-| `DB_HOST` | Mặc định `localhost` |
+| `DB_PASSWORD` | Mật khẩu MySQL của `DB_USER`. Chỉ để trống nếu tài khoản MySQL thực sự dùng mật khẩu trống. |
+| `SECRET_KEY` | Khóa ngẫu nhiên riêng cho phiên đăng nhập Flask |
+| `DB_HOST` | `127.0.0.1` khi MySQL chạy trên máy này |
 | `DB_PORT` | Mặc định `3306` |
 | `DB_NAME` | Mặc định `dental_clinic_db` |
 | `DB_USER` | Mặc định `root` |
 
-Có thể tạo `SECRET_KEY` bằng `python -c "import secrets; print(secrets.token_hex(32))"`. Chỉ cần khai báo `DB_HOST`, `DB_PORT`, `DB_NAME` hoặc `DB_USER` khi máy dùng giá trị khác mặc định. Đóng và mở lại IDE để terminal nhận các biến mới.
+Để tạo khóa một lần, chạy `python -c "import secrets; print(secrets.token_hex(32))"` rồi dán kết quả vào sau `SECRET_KEY=`. Nhập mật khẩu MySQL nguyên gốc, không cần mã hóa ký tự `@`. Nếu mật khẩu có khoảng trắng hoặc dấu `#`, đặt giá trị trong dấu nháy đơn.
+
+Website và lệnh nhập dữ liệu cùng đọc file `.env` ở thư mục gốc. Mỗi biến có trong file sẽ được ưu tiên hơn giá trị trong Windows hoặc IDE, kể cả khi để trống. Biến không có trong file vẫn có thể lấy từ môi trường. Sau khi sửa `.env`, dừng và chạy lại ứng dụng. Không cần khai báo thêm biến trong Windows.
 
 ### 4. Tạo database và nhập dữ liệu demo
 
@@ -139,7 +147,7 @@ Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn 
 
 Chỉ chạy lệnh trên khi thiết lập database trống. File `seed_nha_khoa.sql` cần biến `@seed_password_hash` do Python cung cấp trong cùng phiên MySQL, nên chạy riêng file này trong Workbench có thể khiến dữ liệu chỉ được nhập một phần.
 
-Nếu database đã có dữ liệu, trình nhập sẽ dừng. Để giữ dữ liệu cũ và thử bộ mới, có thể đặt `$env:DB_NAME = "dental_clinic_seed_test"` trong terminal rồi chạy lệnh nhập. Chạy Flask trong cùng terminal hoặc đặt `DB_NAME` giống nhau trong cấu hình Run của IDE.
+Nếu database đã có dữ liệu, bỏ qua bước này. Để thử bộ dữ liệu mới riêng biệt, đổi `DB_NAME` trong `.env` thành tên một database thử nghiệm trống. Khi thử xong, đổi lại `DB_NAME` và khởi động lại Flask.
 
 ### 5. Khởi chạy
 
