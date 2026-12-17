@@ -473,7 +473,7 @@ def load_patient_appointments(account):
 
 
 def load_latest_patient_invoice(account):
-    """Chỉ trả về hóa đơn khi lịch khám gần nhất đã khám xong (DA_KHAM) và có dữ liệu điều trị"""
+    """Chỉ trả về hóa đơn khi lịch khám gần nhất đã khám xong (DA_KHAM)"""
     patient = get_patient_by_account(account)
     if not patient:
         return None
@@ -491,59 +491,73 @@ def load_latest_patient_invoice(account):
     if not latest_app or latest_app.status != "DA_KHAM":
         return None
 
-    # 1. Lấy phiếu điều trị và chi tiết dịch vụ bác sĩ đã thực hiện (TreatmentDetail)
+    app_ids = [latest_app.id]
+
+    # 1. Tính tổng tiền dịch vụ của toàn bộ lần khám
     treatments = db.session.scalars(
-        db.select(Treatment).where(Treatment.appointment_id == latest_app.id)
+        db.select(Treatment).where(Treatment.appointment_id.in_(app_ids))
     ).all()
     treatment_ids = [t.id for t in treatments]
 
-    t_details = []
+    service_amount = 0.0
     if treatment_ids:
         t_details = db.session.scalars(
             db.select(TreatmentDetail).where(TreatmentDetail.treatment_id.in_(treatment_ids))
         ).all()
+        for td in t_details:
+            service_amount += float(td.quantity or 1) * float(td.unit_price or 0)
 
-    service_amount = 0.0
-    for td in t_details:
-        qty = float(td.quantity) if td.quantity is not None else 0.0
-        price = float(td.unit_price) if td.unit_price is not None else 0.0
-        service_amount += qty * price
-
-    # 2. Lấy đơn thuốc và chi tiết thuốc đã kê (PrescriptionDetail)
-    p_details = []
-    if treatment_ids:
-        pres_ids = db.session.scalars(
-            db.select(Prescription.id).where(Prescription.treatment_id.in_(treatment_ids))
+    if service_amount == 0:
+        app_services = db.session.scalars(
+            db.select(AppointmentService).where(AppointmentService.appointment_id == latest_app.id)
         ).all()
-        if pres_ids:
-            p_details = db.session.scalars(
-                db.select(PrescriptionDetail).where(PrescriptionDetail.prescription_id.in_(pres_ids))
-            ).all()
+        for item in app_services:
+            if item.applied_price is not None:
+                service_amount += float(item.quantity or 1) * float(item.applied_price)
+            else:
+                srv = db.session.get(ClinicService, item.service_id)
+                if srv:
+                    service_amount += float(item.quantity or 1) * float(srv.price or 0)
 
+    # 2. Tính tổng tiền thuốc
     medicine_amount = 0.0
-    for pd in p_details:
-        qty = float(pd.quantity) if pd.quantity is not None else 0.0
-        price = float(pd.unit_price) if pd.unit_price is not None else 0.0
-        medicine_amount += qty * price
+    try:
+        from app.models import prescriptions as pres_mod
+        Prescription = getattr(pres_mod, "Prescription", None)
+        PrescriptionDetail = getattr(pres_mod, "PrescriptionDetail", None)
+        Medicine = getattr(pres_mod, "Medicine", None)
 
-    # 3. Nếu chưa có dữ liệu điều trị (không có phiếu điều trị hoặc không có chi tiết dịch vụ/thuốc)
-    if not treatments or (not t_details and not p_details):
-        return {
-            "has_invoice": False,
-            "insufficient_data": True,
-            "appointment_id": latest_app.id,
-            "patient_name": getattr(patient, "name", None) or getattr(account, "username", ""),
-            "message": "Chưa đủ thông tin thanh toán do chưa có dữ liệu điều trị.",
-        }
+        if Prescription and PrescriptionDetail:
+            pres_query = db.select(Prescription.id)
+            if hasattr(Prescription, "appointment_id"):
+                pres_query = pres_query.where(Prescription.appointment_id.in_(app_ids))
+            elif hasattr(Prescription, "treatment_id") and treatment_ids:
+                pres_query = pres_query.where(Prescription.treatment_id.in_(treatment_ids))
+            else:
+                pres_query = None
 
-    # 4. Tính Thuế VAT (10%) và Tổng thanh toán từ dịch vụ thực tế + thuốc đã kê
+            if pres_query is not None:
+                pres_ids = db.session.scalars(pres_query).all()
+                if pres_ids:
+                    p_details = db.session.scalars(
+                        db.select(PrescriptionDetail).where(PrescriptionDetail.prescription_id.in_(pres_ids))
+                    ).all()
+                    for pd in p_details:
+                        qty = float(pd.quantity or 1)
+                        price = getattr(pd, "unit_price", None)
+                        if price is None and Medicine and getattr(pd, "medicine_id", None):
+                            med = db.session.get(Medicine, pd.medicine_id)
+                            price = getattr(med, "price", None) or getattr(med, "unit_price", 0)
+                        medicine_amount += qty * float(price or 0)
+    except Exception:
+        medicine_amount = 0.0
+
+    # 3. Tính Thuế VAT (10%) và Tổng thanh toán
     subtotal = service_amount + medicine_amount
     vat_amount = round(subtotal * 0.1)
     total_amount = subtotal + vat_amount
 
     return {
-        "has_invoice": True,
-        "insufficient_data": False,
         "appointment_id": latest_app.id,
         "patient_name": getattr(patient, "name", None) or getattr(account, "username", ""),
         "service_amount": service_amount,
