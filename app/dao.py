@@ -1,5 +1,8 @@
 """app/dao.py — Truy vấn tài khoản, đăng ký bệnh nhân và quản lý lịch khám bằng SQLAlchemy."""
 
+from datetime import datetime
+from decimal import Decimal
+
 from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -29,6 +32,8 @@ def load_account_by_username(username):
 
 
 """Tìm kiếm tài khoản theo tên đăng nhập và xác thực mật khẩu. Nếu tài khoản tồn tại và mật khẩu đúng, trả về đối tượng Account; ngược lại, trả về None."""
+
+
 def authenticate_account(username, password):
     account = load_account_by_username(username)
     if account:
@@ -48,6 +53,7 @@ def _next_registration_id(model, prefix):
     while f"{prefix}{number:02d}" in used_ids:
         number += 1
     return f"{prefix}{number:02d}"
+
 
 # Băm mật khẩu trước khi lưu vào cơ sở dữ liệu. Nếu tên đăng nhập đã tồn tại, sẽ ném ra lỗi IntegrityError.
 def register_patient_account(full_name, username, password):
@@ -150,7 +156,7 @@ def load_doctor_queue(doctor_id):
     )
     groups = {}
     for row in db.session.execute(query).mappings():
-        #Gom các dịch vụ có cùng mã lịch maLK
+        # Gom các dịch vụ có cùng mã lịch maLK
         groups.setdefault(row.code, []).append(row)
 
     today = clinic.clinic_date()
@@ -233,7 +239,8 @@ def load_clinic_services(service_ids=None):
         query = query.where(ClinicService.id.in_(service_ids))
     return db.session.scalars(query).all()
 
-#Tìm kiếm phiếu điều trị theo mã lịch. Nếu for_update=True, sẽ khóa bản ghi để tránh hai yêu cầu cùng lúc tạo phiếu.
+
+# Tìm kiếm phiếu điều trị theo mã lịch. Nếu for_update=True, sẽ khóa bản ghi để tránh hai yêu cầu cùng lúc tạo phiếu.
 def load_appointment_treatment(appointment_id, *, for_update=False):
     # Mỗi mã lịch chỉ được có một phiếu, dù người phụ trách đã thay đổi.
     query = db.select(Treatment).where(Treatment.appointment_id == appointment_id)
@@ -341,6 +348,7 @@ def insert_numbered_form(model, prefix, **fields):
             number += 1
             continue
         return form
+
 
 # Truy vấn trạng thái thanh toán theo mã phiếu điều trị.
 def load_invoice_payment_status(treatment_id, *, for_update=False):
@@ -552,3 +560,231 @@ def load_latest_patient_invoice(account):
         "vat_amount": vat_amount,
         "total_amount": total_amount,
     }
+
+
+# NN
+
+def get_invoice_by_treatment(treatment_id):
+    # Mỗi phiếu điều trị có tối đa một hóa đơn.
+    return Invoice.query.filter_by(treatment_id=treatment_id).first()
+
+
+def load_cashier_visit(ma_lich):
+    # Tìm lịch khám theo khóa chính. Ví dụ: ma_lich = "LK104".
+    lich = db.session.get(Appointment, ma_lich)
+
+    # Không tìm thấy lịch thì dừng tại đây.
+    if lich is None:
+        return None
+
+    # Trong lịch có mã bệnh nhân. Dùng mã đó để lấy họ tên bệnh nhân.
+    benh_nhan = db.session.get(Patient, lich.patient_id)
+
+    # Dùng lại hàm nhóm đã viết để tìm phiếu điều trị của lịch này.
+    phieu = load_appointment_treatment(lich.id)
+
+    # Một lịch mới đặt có thể chưa có bác sĩ khám, dịch vụ thực hiện hoặc thuốc.
+    bac_si = None
+    dich_vu = []
+    don_thuoc = None
+    hoa_don = None
+    thuoc = []
+
+    if phieu is not None:
+        # Họ tên bác sĩ nằm trong bảng nhân viên.
+        bac_si = db.session.get(Employee, phieu.doctor_id)
+        hoa_don = get_invoice_by_treatment(phieu.id)
+
+        # Hai hàm này nhận mã phiếu điều trị, ví dụ "DT01".
+        dich_vu = load_treatment_details(phieu.id)
+        don_thuoc = load_prescription(phieu.id)
+
+        if don_thuoc is not None:
+            # Muốn lấy từng thuốc, phải truyền mã đơn thuốc, ví dụ "KT01".
+            thuoc = load_prescription_details(don_thuoc.id)
+
+    # Gom kết quả vào một dictionary để giao diện nhận qua một biến.
+    return {
+        "lich": lich,
+        "benh_nhan": benh_nhan,
+        "phieu": phieu,
+        "bac_si": bac_si,
+        "dich_vu": dich_vu,
+        "don_thuoc": don_thuoc,
+        "thuoc": thuoc,
+        "hoa_don": hoa_don
+    }
+
+
+def create_cashier_invoice(ma_lich, ma_thu_ngan):
+    # Khóa lịch trong lúc lập phiếu để hai thu ngân không cùng lập một hóa đơn.
+    lich = Appointment.query.filter_by(id=ma_lich).with_for_update().first()
+
+    if lich is None:
+        raise ValueError("Không tìm thấy lịch khám.")
+
+    if lich.status != "DA_KHAM":
+        raise ValueError("Chỉ được lập hóa đơn khi bệnh nhân đã khám xong.")
+
+    phieu = load_appointment_treatment(ma_lich, for_update=True)
+    if phieu is None:
+        raise ValueError("Lịch khám chưa có phiếu điều trị.")
+
+    hoa_don = Invoice.query.filter_by(treatment_id=phieu.id).with_for_update().first()
+    if hoa_don is not None:
+        raise ValueError("Lần khám này đã có hóa đơn.")
+
+    # Tiền dịch vụ = tổng của (số lượng thực hiện × đơn giá trên phiếu).
+    tien_dich_vu = Decimal("0")
+    for dv in load_treatment_details(phieu.id):
+        tien_dich_vu += dv.quantity * dv.unit_price
+
+    # Có lần khám không kê thuốc, nên tiền thuốc ban đầu bằng 0.
+    tien_thuoc = Decimal("0")
+    don_thuoc = load_prescription(phieu.id)
+
+    if don_thuoc is not None:
+        for thuoc in load_prescription_details(don_thuoc.id):
+            tien_thuoc += thuoc.quantity * thuoc.unit_price
+
+    # Dùng mức 10% theo dữ liệu mẫu của bài nha khoa.
+    vat = ((tien_dich_vu + tien_thuoc) * Decimal("0.10")).quantize(Decimal("0.01"))
+
+    # Dùng hàm cấp mã có sẵn của nhóm. "HD" là tiền tố của mã hóa đơn.
+    hoa_don = insert_numbered_form(
+        Invoice, "HD",
+        treatment_id=phieu.id,
+        issued_on=datetime.now().date(),
+        cashier_id=ma_thu_ngan,
+        service_total=tien_dich_vu,
+        medicine_total=tien_thuoc,
+        vat=vat,
+        payment_status="ChuaThanhToan"
+    )
+
+    if hoa_don is None:
+        raise ValueError("Không cấp được mã hóa đơn mới.")
+
+    ma_hoa_don = hoa_don.id
+    db.session.commit()
+    return ma_hoa_don
+
+
+def confirm_cashier_payment(ma_lich, ma_thu_ngan, phuong_thuc, tien_khach_dua):
+    phieu = load_appointment_treatment(ma_lich)
+
+    if phieu is None:
+        raise ValueError("Không tìm thấy phiếu điều trị.")
+
+    # Tìm hóa đơn theo lần khám đang mở và khóa nó trong lúc xác nhận.
+    hoa_don = Invoice.query.filter_by(treatment_id=phieu.id).with_for_update().first()
+
+    if hoa_don is None:
+        raise ValueError("Cần lập hóa đơn trước khi thanh toán.")
+
+    if hoa_don.payment_status == "DaThanhToan":
+        raise ValueError("Hóa đơn này đã được thanh toán.")
+
+    tien_thoi = None
+
+    if phuong_thuc == "TienMat":
+        # Ô tiền khách đưa nhận số nguyên đồng. Ví dụ nhập 573000.
+        if not tien_khach_dua.isascii() or not tien_khach_dua.isdigit():
+            raise ValueError("Vui lòng nhập tiền khách đưa bằng chữ số.")
+
+        tien_thoi = Decimal(tien_khach_dua) - hoa_don.total
+        if tien_thoi < 0:
+            raise ValueError("Số tiền khách đưa chưa đủ.")
+
+    elif phuong_thuc != "ChuyenKhoan":
+        raise ValueError("Phương thức thanh toán không hợp lệ.")
+
+    # Chỉ cập nhật sau khi đã kiểm tra đủ điều kiện.
+    hoa_don.payment_method = phuong_thuc
+    hoa_don.payment_status = "DaThanhToan"
+    hoa_don.paid_at = datetime.now()
+    hoa_don.cashier_id = ma_thu_ngan
+
+    db.session.commit()
+    return tien_thoi
+
+
+def load_unpaid_invoices():
+    # Mỗi dòng lấy 4 thông tin để hiển thị trong bảng của thu ngân.
+    return (
+        db.session.query(
+            Appointment.id.label("ma_lich"),
+            Invoice.id.label("ma_hoa_don"),
+            Patient.name.label("ho_ten"),
+            Invoice.total.label("tong_tien")
+        )
+        .select_from(Invoice)
+        .join(Treatment, Invoice.treatment_id == Treatment.id)
+        .join(Appointment, Treatment.appointment_id == Appointment.id)
+        .join(Patient, Appointment.patient_id == Patient.id)
+        .filter(Invoice.payment_status == "ChuaThanhToan")
+        .order_by(Invoice.issued_on.desc(), Invoice.id.desc())
+        .all()
+    )
+
+
+def load_revenue_invoices(tu_ngay, den_ngay, ma_bac_si):
+    # Mỗi kết quả là một hóa đơn đã thanh toán.
+    query = (
+        db.session.query(
+            Invoice.paid_at.label("ngay_thu"),
+            Invoice.total.label("so_tien"),
+            Appointment.patient_id.label("ma_benh_nhan")
+        )
+        .select_from(Invoice)
+        .join(Treatment, Invoice.treatment_id == Treatment.id)
+        .join(Appointment, Treatment.appointment_id == Appointment.id)
+        .filter(
+            Invoice.payment_status == "DaThanhToan",
+            Invoice.paid_at >= tu_ngay,
+            Invoice.paid_at < den_ngay
+        )
+    )
+
+    # Để trống nghĩa là quản lý chọn "Tất cả bác sĩ".
+    if ma_bac_si:
+        query = query.filter(Treatment.doctor_id == ma_bac_si)
+
+    return query.order_by(Invoice.paid_at).all()
+
+
+# tiep nhan, quan li lich cua thu ngan
+def load_reception_appointments():
+    # Lấy lịch khám, đưa ngày gần đây lên trước.
+    # Các lịch cùng ngày được xếp từ giờ sớm đến giờ muộn.
+    return (
+        Appointment.query
+        .order_by(Appointment.date.desc(), Appointment.time, Appointment.id)
+        .all()
+    )
+
+
+def update_reception_status(ma_lich, thao_tac, ma_thu_ngan):
+    # Xác định trạng thái nào được phép chuyển sang trạng thái nào.
+    if thao_tac == "duyet":
+        trang_thai_cu = "CHO_XAC_NHAN"
+        trang_thai_moi = "DA_XAC_NHAN"
+    elif thao_tac == "tiep_nhan":
+        trang_thai_cu = "DA_XAC_NHAN"
+        trang_thai_moi = "CHO_KHAM"
+    else:
+        raise ValueError("Thao tác không hợp lệ.")
+
+    # Chỉ sửa nếu đúng cả mã lịch và trạng thái hiện tại.
+    so_dong = Appointment.query.filter_by(
+        id=ma_lich,
+        status=trang_thai_cu
+    ).update({
+        Appointment.status: trang_thai_moi,
+        Appointment.cashier_id: ma_thu_ngan
+    }, synchronize_session=False)
+
+    if so_dong == 0:
+        raise ValueError("Lịch không tồn tại hoặc trạng thái đã thay đổi.")
+
+    db.session.commit()

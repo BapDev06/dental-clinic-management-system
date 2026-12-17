@@ -1,0 +1,252 @@
+{% extends "layout/clinic.html" %}
+
+{% block title %}Hóa đơn và thanh toán{% endblock %}
+
+{% block content %}
+    <h1 class="h3">Lập hóa đơn thanh toán</h1>
+
+    <!-- GET đưa mã lịch lên địa chỉ trang, ví dụ: /cashier/invoices?maLK=LK104 -->
+    <form method="get" class="mb-4">
+        <label for="maLK">Mã lịch khám</label>
+
+        <input id="maLK" name="maLK" type="text"
+               value="{{ ma_lich }}" placeholder="Ví dụ: LK104" required>
+
+        <button type="submit" class="btn btn-dark">Tìm kiếm</button>
+
+        {% for thong_bao in get_flashed_messages() %}
+            <p class="alert alert-info" role="status">{{ thong_bao }}</p>
+        {% endfor %}
+
+    </form>
+
+    {% if loi %}
+        <p class="text-danger">{{ loi }}</p>
+    {% endif %}
+
+    <h2 class="h5 mt-4">Hóa đơn chưa thanh toán</h2>
+
+    <table class="table table-bordered align-middle">
+        <thead>
+        <tr>
+            <th>Mã lịch khám</th>
+            <th>Mã hóa đơn</th>
+            <th>Họ tên bệnh nhân</th>
+            <th>Tổng thanh toán</th>
+            <th>Thao tác</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        {% for dong in ds_chua_thanh_toan %}
+            <tr>
+                <td>{{ dong.ma_lich }}</td>
+                <td>{{ dong.ma_hoa_don }}</td>
+                <td>{{ dong.ho_ten }}</td>
+                <td>{{ "{:,.0f}".format(dong.tong_tien).replace(",", ".") }} đ</td>
+                <td>
+                    <a href="{{ url_for('cashier_invoices', maLK=dong.ma_lich) }}"
+                       class="btn btn-sm btn-outline-dark">
+                        Xem
+                    </a>
+                </td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="5" class="text-center text-secondary">
+                    Hiện không có hóa đơn nào chờ thanh toán.
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% if ket_qua %}
+        <h2 class="h5">Thông tin lần khám và bệnh nhân</h2>
+
+        <p>Mã lịch khám: {{ ket_qua.lich.id }}</p>
+        <p>Họ tên: {{ ket_qua.benh_nhan.name }}</p>
+        <p>Mã bệnh nhân: {{ ket_qua.benh_nhan.id }}</p>
+        <p>Ngày khám: {{ ket_qua.lich.date.strftime("%d/%m/%Y") }}</p>
+
+        {% if ket_qua.phieu %}
+            <p>Bác sĩ: {{ ket_qua.bac_si.name }}</p>
+            <p>Mã phiếu điều trị: {{ ket_qua.phieu.id }}</p>
+
+            <h2 class="h5">Chi tiết dịch vụ</h2>
+            <table class="table table-bordered">
+                <thead>
+                <tr>
+                    <th>Tên dịch vụ</th>
+                    <th>Số lượng</th>
+                    <th>Đơn giá (đ)</th>
+                    <th>Thành tiền (đ)</th>
+                </tr>
+                </thead>
+                <tbody>
+                {# Mỗi dịch vụ đã thực hiện hiện thành một dòng. #}
+                {% for dv in ket_qua.dich_vu %}
+                    <tr>
+                        <td>{{ dv.service_name }}</td>
+                        <td>{{ dv.quantity }}</td>
+                        <td>{{ "{:,.0f}".format(dv.unit_price).replace(",", ".") }}</td>
+                        <td>{{ "{:,.0f}".format(dv.quantity * dv.unit_price).replace(",", ".") }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4">Chưa ghi nhận dịch vụ.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            <h2 class="h5">Chi tiết thuốc</h2>
+
+            {% if ket_qua.don_thuoc %}
+                <p>Mã phiếu kê thuốc: {{ ket_qua.don_thuoc.id }}</p>
+            {% endif %}
+
+            <table class="table table-bordered">
+                <thead>
+                <tr>
+                    <th>Tên thuốc</th>
+                    <th>Số lượng cấp</th>
+                    <th>Đơn giá (đ)</th>
+                    <th>Thành tiền (đ)</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for t in ket_qua.thuoc %}
+                    <tr>
+                        <td>{{ t.name }}</td>
+                        <td>{{ t.quantity }}</td>
+                        <td>{{ "{:,.0f}".format(t.unit_price).replace(",", ".") }}</td>
+                        <td>{{ "{:,.0f}".format(t.quantity * t.unit_price).replace(",", ".") }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4">Không có thuốc được kê.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            <h2 class="h5 mt-4">Thông tin thanh toán</h2>
+
+            {% set hd = ket_qua.hoa_don %}
+
+            {% if hd %}
+                <p>Mã hóa đơn: <strong>{{ hd.id }}</strong></p>
+                <p>Tiền dịch vụ: {{ "{:,.0f}".format(hd.service_total).replace(",", ".") }} đ</p>
+                <p>Tiền thuốc: {{ "{:,.0f}".format(hd.medicine_total).replace(",", ".") }} đ</p>
+                <p>Thuế VAT: {{ "{:,.0f}".format(hd.vat).replace(",", ".") }} đ</p>
+                <p><strong>Tổng thanh toán:
+                    {{ "{:,.0f}".format(hd.total).replace(",", ".") }} đ
+                </strong></p>
+            {% endif %}
+
+            {% if hd and hd.payment_status == "DaThanhToan" %}
+                <p class="text-success"><strong>Đã thanh toán</strong></p>
+
+            {% elif ket_qua.lich.status == "DA_KHAM" %}
+                <form method="post" action="{{ url_for('cashier_invoices') }}">
+                    <!-- Gửi lại mã lịch đang xem để Python biết phải xử lý lần khám nào. -->
+                    <input type="hidden" name="maLK" value="{{ ma_lich }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    {% if hd %}
+                        <p>Trạng thái: <strong>Chưa thanh toán</strong></p>
+
+                        <label>
+                            <input type="radio" name="phuong_thuc" value="TienMat"
+                                   {% if hd.payment_method != "ChuyenKhoan" %}checked{% endif %}>
+                            Tiền mặt
+                        </label>
+
+                        <label>
+                            <input type="radio" name="phuong_thuc" value="ChuyenKhoan"
+                                   {% if hd.payment_method == "ChuyenKhoan" %}checked{% endif %}>
+                            Chuyển khoản
+                        </label>
+
+                        <div class="my-3" id="khung_tien_mat">
+                            <label for="tien_khach_dua" class="form-label">Tiền khách đưa</label>
+
+                            <input id="tien_khach_dua" name="tien_khach_dua"
+                                   type="number" min="0" step="1"
+                                   class="form-control"
+                                   placeholder="Ví dụ: 573000"
+                                   data-tong-tien="{{ hd.total }}">
+
+                            <p class="mt-2 mb-0" aria-live="polite">
+                                Tiền thối lại: <strong id="tien_thoi">—</strong>
+                            </p>
+                        </div>
+
+                        <button type="submit" name="thao_tac" value="xac_nhan" class="btn btn-dark">
+                            Xác nhận thanh toán
+                        </button>
+                    {% else %}
+                        <button type="submit" name="thao_tac" value="lap" class="btn btn-dark">
+                            Lập hóa đơn
+                        </button>
+                    {% endif %}
+                </form>
+            {% else %}
+                <p>Lịch khám chưa hoàn tất.</p>
+            {% endif %}
+        {% else %}
+            <p>Lịch khám này chưa có phiếu điều trị.</p>
+        {% endif %}
+    {% endif %}
+    <script>
+        const oTienKhach = document.getElementById("tien_khach_dua");
+
+        // Ô này chỉ có khi trang đang hiện một hóa đơn chưa thanh toán.
+        if (oTienKhach) {
+            const khungTienMat = document.getElementById("khung_tien_mat");
+            const oTienThoi = document.getElementById("tien_thoi");
+            const nutTienMat = document.querySelector('input[value="TienMat"]');
+            const cacPhuongThuc = document.querySelectorAll('input[name="phuong_thuc"]');
+            const tongTien = Number(oTienKhach.dataset.tongTien);
+
+            function capNhatTienThoi() {
+                // Chọn chuyển khoản thì ẩn phần nhập tiền mặt.
+                khungTienMat.hidden = !nutTienMat.checked;
+                oTienKhach.disabled = !nutTienMat.checked;
+                oTienKhach.required = nutTienMat.checked;
+
+                if (oTienKhach.disabled || oTienKhach.value === "") {
+                    oTienThoi.textContent = "—";
+                    return;
+                }
+
+                const tienKhach = oTienKhach.valueAsNumber;
+
+                if (!Number.isInteger(tienKhach) || tienKhach < 0) {
+                    oTienThoi.textContent = "Nhập số nguyên đồng.";
+                    return;
+                }
+
+                const chenhLech = tienKhach - tongTien;
+
+                if (chenhLech < 0) {
+                    oTienThoi.textContent =
+                        "Còn thiếu " + (-chenhLech).toLocaleString("vi-VN") + " đ";
+                } else {
+                    oTienThoi.textContent = chenhLech.toLocaleString("vi-VN") + " đ";
+                }
+            }
+
+            // Gõ tiền hoặc đổi phương thức đều cập nhật giao diện ngay.
+            oTienKhach.addEventListener("input", capNhatTienThoi);
+
+            for (const nut of cacPhuongThuc) {
+                nut.addEventListener("change", capNhatTienThoi);
+            }
+
+            // Hiện đúng trạng thái ngay khi vừa mở hóa đơn.
+            capNhatTienThoi();
+        }
+    </script>
+{% endblock %}

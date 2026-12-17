@@ -1,0 +1,103 @@
+{% extends "layout/clinic.html" %}
+
+{% block title %}Quản lý lịch hẹn và tiếp nhận · Nha Khoa TNT{% endblock %}
+
+{% block content %}
+    <p class="text-secondary mb-1">Thu ngân</p>
+    <h1 class="h3 mb-4">Quản lý lịch hẹn và tiếp nhận</h1>
+
+    {% for thong_bao in get_flashed_messages() %}
+        <p class="alert alert-info" role="status">{{ thong_bao }}</p>
+    {% endfor %}
+
+    {# Mã bên trái giống MySQL, chữ bên phải dùng để hiển thị. #}
+    {% set ten_trang_thai = {
+    "CHO_XAC_NHAN": "Chờ xác nhận",
+    "DA_XAC_NHAN": "Đã xác nhận",
+    "CHO_KHAM": "Chờ khám",
+    "DANG_KHAM": "Đang khám",
+    "DA_KHAM": "Đã khám",
+    "DA_HUY": "Đã hủy"
+} %}
+
+    <h2 class="h5">Danh sách lịch hẹn</h2>
+
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead>
+            <tr>
+                <th>Mã lịch</th>
+                <th>Họ và tên</th>
+                <th>Ngày khám</th>
+                <th>Giờ khám</th>
+                <th>Bác sĩ</th>
+                <th>Dịch vụ</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            {% for lich in ds_lich %}
+                <tr>
+                    <td>{{ lich.id }}</td>
+                    <td>{{ lich.patient.name }}</td>
+                    <td>{{ lich.date.strftime("%d/%m/%Y") }}</td>
+                    <td>{{ lich.time.strftime("%H:%M") }}</td>
+
+                    <td>
+                        {% for pc in lich.doctor_assignments %}
+                            {{ pc.doctor.employee.name }}{% if not loop.last %}, {% endif %}
+                        {% else %}
+                            —
+                        {% endfor %}
+                    </td>
+
+                    <td>
+                        {% for muc in lich.service_items %}
+                            {{ muc.service.name }}{% if not loop.last %}, {% endif %}
+                        {% else %}
+                            —
+                        {% endfor %}
+                    </td>
+
+                    <td>{{ ten_trang_thai.get(lich.status, lich.status) }}</td>
+
+                    <td>
+                        {% if lich.status in ("CHO_XAC_NHAN", "DA_XAC_NHAN") %}
+                            <form method="post"
+                                  action="{{ url_for('cashier_appointments') }}">
+                                <input type="hidden" name="csrf_token"
+                                       value="{{ csrf_token }}">
+                                <input type="hidden" name="ma_lich"
+                                       value="{{ lich.id }}">
+
+                                {% if lich.status == "CHO_XAC_NHAN" %}
+                                    <button type="submit" name="thao_tac"
+                                            value="duyet" class="btn btn-sm btn-dark">
+                                        Duyệt lịch
+                                    </button>
+                                {% else %}
+                                    <button type="submit" name="thao_tac"
+                                            value="tiep_nhan" class="btn btn-sm btn-dark">
+                                        Tiếp nhận
+                                    </button>
+                                {% endif %}
+                            </form>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                </tr>
+
+            {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-secondary">
+                        Chưa có lịch hẹn.
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}
