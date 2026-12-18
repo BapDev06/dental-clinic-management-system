@@ -188,7 +188,7 @@ def create_appointment(account, fullname, phone, address, email, dob, gender,
         patient_id=patient.id,
         date=target_date,
         time=db_time,
-        status="CHO_KHAM",
+        status="CHO_XAC_NHAN",  #NN - Bệnh nhân vừa đặt lịch, chờ thu ngân duyệt.
     )
     db.session.add(new_app)
     db.session.flush()

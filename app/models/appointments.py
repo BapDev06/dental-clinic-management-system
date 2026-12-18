@@ -20,6 +20,8 @@ class Doctor(db.Model):
 
 class Patient(db.Model):
     __tablename__ = "benh_nhan"
+    #NN - HIEN SDT
+    phone = db.Column("SDT", db.String(15))
 
     id = db.Column("maBN", db.String(20), primary_key=True)
     name = db.Column("hoTen", db.String(100), nullable=False)

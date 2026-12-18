@@ -369,6 +369,8 @@ def load_prescription(treatment_id, *, for_update=False):
 def load_prescription_details(prescription_id):
     return db.session.execute(
         db.select(
+            #NN - HIEN DON VI THUOC
+            Medication.unit.label("unit"),
             Medication.name.label("name"), PrescriptionDetail.medication_id.label("code"),
             PrescriptionDetail.dose, PrescriptionDetail.dose_unit, PrescriptionDetail.days,
             PrescriptionDetail.quantity, PrescriptionDetail.unit_price,
@@ -765,26 +767,38 @@ def load_reception_appointments():
 
 
 def update_reception_status(ma_lich, thao_tac, ma_thu_ngan):
-    # Xác định trạng thái nào được phép chuyển sang trạng thái nào.
+    hom_nay = clinic.clinic_date()
+
+    # Bắt đầu từ đúng mã lịch thu ngân vừa bấm.
+    query = Appointment.query.filter_by(id=ma_lich)
+
     if thao_tac == "duyet":
-        trang_thai_cu = "CHO_XAC_NHAN"
+        # Được duyệt lịch hôm nay và tương lai.
+        query = query.filter(
+            Appointment.status == "CHO_XAC_NHAN",
+            Appointment.date >= hom_nay
+        )
         trang_thai_moi = "DA_XAC_NHAN"
+        thong_bao_loi = "Chỉ được duyệt lịch còn chờ xác nhận và chưa quá ngày hẹn."
+
     elif thao_tac == "tiep_nhan":
-        trang_thai_cu = "DA_XAC_NHAN"
+        # Chỉ so sánh NGÀY. Khách đến sớm hơn giờ hẹn vẫn tiếp nhận được.
+        query = query.filter(
+            Appointment.status == "DA_XAC_NHAN",
+            Appointment.date == hom_nay
+        )
         trang_thai_moi = "CHO_KHAM"
+        thong_bao_loi = "Chỉ được tiếp nhận lịch đã xác nhận trong đúng ngày hẹn."
+
     else:
         raise ValueError("Thao tác không hợp lệ.")
 
-    # Chỉ sửa nếu đúng cả mã lịch và trạng thái hiện tại.
-    so_dong = Appointment.query.filter_by(
-        id=ma_lich,
-        status=trang_thai_cu
-    ).update({
+    so_dong = query.update({
         Appointment.status: trang_thai_moi,
         Appointment.cashier_id: ma_thu_ngan
     }, synchronize_session=False)
 
     if so_dong == 0:
-        raise ValueError("Lịch không tồn tại hoặc trạng thái đã thay đổi.")
+        raise ValueError(thong_bao_loi)
 
     db.session.commit()
