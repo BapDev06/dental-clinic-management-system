@@ -1,6 +1,7 @@
 #ThanhTuan
 from datetime import datetime, time as dt_time
 from sqlalchemy import Time
+from sqlalchemy.exc import SQLAlchemyError
 from app import db, dao
 from app.models.appointments import (
     Appointment,
@@ -67,8 +68,8 @@ def _get_next_seq_number(model, prefix):
 
 
 def _save_latest_patient_info(patient, fullname, phone, address, email, dob, gender):
-    """Ghi đè thông tin đăng ký khám gần nhất vào hồ sơ bệnh nhân"""
-    if hasattr(patient, "name"):
+    """Cập nhật thông tin mới nhất vào hồ sơ bệnh nhân."""
+    if hasattr(patient, "name") and fullname:
         patient.name = fullname
 
     for phone_attr in ("phone", "phone_number"):
@@ -81,7 +82,13 @@ def _save_latest_patient_info(patient, fullname, phone, address, email, dob, gen
     if hasattr(patient, "email"):
         patient.email = email or None
 
-    parsed_dob = datetime.strptime(dob, "%Y-%m-%d").date() if dob else None
+    parsed_dob = None
+    if dob:
+        try:
+            parsed_dob = datetime.strptime(dob.strip(), "%Y-%m-%d").date()
+        except ValueError:
+            parsed_dob = None
+
     for dob_attr in ("birth_date", "dob"):
         if hasattr(patient, dob_attr):
             setattr(patient, dob_attr, parsed_dob)
@@ -113,107 +120,116 @@ def create_appointment(account, fullname, phone, address, email, dob, gender,
     if not service_ids:
         return False, "Vui lòng chọn ít nhất một dịch vụ!"
 
-    target_date = datetime.strptime(appointment_date, "%Y-%m-%d").date()
-    if target_date < datetime.now().date():
-        return False, "Ngày khám không được nhỏ hơn ngày hiện tại!"
+    try:
+        target_date = datetime.strptime(appointment_date, "%Y-%m-%d").date()
+    except ValueError:
+        return False, "Ngày khám không hợp lệ!"
 
     if time_slot not in ALL_TIME_SLOTS:
         return False, "Khung giờ khám không hợp lệ!"
 
-    # Loại bỏ mã dịch vụ trùng lặp nếu có và giữ thứ tự
+    now = datetime.now()
+    chosen_dt = datetime.strptime(f"{appointment_date} {time_slot}", "%Y-%m-%d %H:%M")
+
+    if target_date < now.date():
+        return False, "Ngày khám không được nhỏ hơn ngày hiện tại!"
+
+    if chosen_dt <= now:
+        return False, "Giờ khám đã qua, vui lòng chọn khung giờ khác!"
+
     unique_service_ids = list(dict.fromkeys(service_ids))
     db_time = _to_db_time(time_slot)
     date_display = target_date.strftime("%d/%m/%Y")
 
-    # Lấy hoặc tạo mới hồ sơ Patient gắn với tài khoản nếu chưa có
-    patient = dao.get_patient_by_account(account)
-    if not patient:
-        next_bn = _get_next_seq_number(Patient, "BN")
-        patient_id = f"BN{next_bn:02d}"
-        patient = Patient(id=patient_id, name=fullname)
-        if hasattr(patient, "account_id"):
-            patient.account_id = account.id
-        db.session.add(patient)
-        db.session.flush()
-        if hasattr(account, "patient_id"):
-            account.patient_id = patient_id
+    try:
+        patient = dao.get_patient_by_account(account)
+        if not patient:
+            next_bn = _get_next_seq_number(Patient, "BN")
+            patient_id = f"BN{next_bn:02d}"
+            patient = Patient(id=patient_id, name=fullname)
+            if hasattr(patient, "account_id"):
+                patient.account_id = account.id
+            _save_latest_patient_info(patient, fullname, phone, address, email, dob, gender)
+            db.session.add(patient)
+            db.session.flush()
+            if hasattr(account, "patient_id"):
+                account.patient_id = patient_id
 
-    # Kiểm tra bệnh nhân có bị trùng giờ khám của chính mình trong ngày không
-    patient_conflict = db.session.scalar(
-        db.select(Appointment).where(
-            Appointment.patient_id == patient.id,
-            Appointment.date == target_date,
-            Appointment.time == db_time,
-            Appointment.status != "DA_HUY",
+        patient_conflict = db.session.scalar(
+            db.select(Appointment).where(
+                Appointment.patient_id == patient.id,
+                Appointment.date == target_date,
+                Appointment.time == db_time,
+                Appointment.status != "DA_HUY",
+            )
         )
-    )
-    if patient_conflict:
-        return False, f"Bạn đã có lịch khám vào khung giờ {time_slot} ngày {date_display}!"
+        if patient_conflict:
+            return False, f"Bạn đã có lịch khám vào khung giờ {time_slot} ngày {date_display}!"
 
-    chosen_doctor_id = None
+        chosen_doctor_id = None
 
-    # 1. Bệnh nhân chọn bác sĩ cụ thể
-    if doctor_id:
-        chosen_doctor_id = doctor_id
-        doctor_name = dao.load_doctor_name(chosen_doctor_id) or "Bác sĩ"
-        total_today, booked_slots = get_doctor_day_status(chosen_doctor_id, appointment_date)
+        if doctor_id:
+            chosen_doctor_id = doctor_id
+            doctor_name = dao.load_doctor_name(chosen_doctor_id) or "Bác sĩ"
+            total_today, booked_slots = get_doctor_day_status(chosen_doctor_id, appointment_date)
 
-        if total_today >= MAX_APPOINTMENTS_PER_DAY:
-            return False, f"{doctor_name} đã nhận đủ tối đa {MAX_APPOINTMENTS_PER_DAY} lịch khám trong ngày {date_display}, vui lòng chọn ngày hoặc bác sĩ khác!"
+            if total_today >= MAX_APPOINTMENTS_PER_DAY:
+                return False, f"{doctor_name} đã nhận đủ tối đa {MAX_APPOINTMENTS_PER_DAY} lịch khám trong ngày {date_display}, vui lòng chọn ngày hoặc bác sĩ khác!"
 
-        if time_slot in booked_slots:
-            return False, f"Khung giờ {time_slot} ngày {date_display} của {doctor_name} đã có người đặt, vui lòng chọn khung giờ khác!"
+            if time_slot in booked_slots:
+                return False, f"Khung giờ {time_slot} ngày {date_display} của {doctor_name} đã có người đặt, vui lòng chọn khung giờ khác!"
+        else:
+            for doc in dao.load_doctors_with_name():
+                total_today, booked_slots = get_doctor_day_status(doc["id"], appointment_date)
+                if total_today < MAX_APPOINTMENTS_PER_DAY and time_slot not in booked_slots:
+                    chosen_doctor_id = doc["id"]
+                    break
 
-    # 2. Bệnh nhân không chọn bác sĩ -> tự phân bổ bác sĩ còn trống giờ và chưa vượt quá 5 lịch/ngày
-    else:
-        for doc in dao.load_doctors_with_name():
-            total_today, booked_slots = get_doctor_day_status(doc["id"], appointment_date)
-            if total_today < MAX_APPOINTMENTS_PER_DAY and time_slot not in booked_slots:
-                chosen_doctor_id = doc["id"]
-                break
+            if not chosen_doctor_id:
+                return False, f"Tất cả bác sĩ đều đã kín khung giờ {time_slot} hoặc đủ {MAX_APPOINTMENTS_PER_DAY} lịch trong ngày {date_display}!"
 
-        if not chosen_doctor_id:
-            return False, f"Tất cả bác sĩ đều đã kín khung giờ {time_slot} hoặc đủ {MAX_APPOINTMENTS_PER_DAY} lịch trong ngày {date_display}!"
+        if save_info:
+            _save_latest_patient_info(patient, fullname, phone, address, email, dob, gender)
+            db.session.add(patient)
 
-    # 3. Nếu bệnh nhân tick "Lưu thông tin" -> cập nhật đè thông tin gần nhất vào hồ sơ
-    if save_info:
-        _save_latest_patient_info(patient, fullname, phone, address, email, dob, gender)
+        next_lk = _get_next_seq_number(Appointment, "LK")
+        new_lk_id = f"LK{next_lk:02d}"
 
-    # 4. Tạo 1 lịch khám và lưu các dịch vụ + bác sĩ vào bảng liên kết N-N
-    next_lk = _get_next_seq_number(Appointment, "LK")
-    new_lk_id = f"LK{next_lk:02d}"
+        new_app = Appointment(
+            id=new_lk_id,
+            patient_id=patient.id,
+            date=target_date,
+            time=db_time,
+            status="CHO_XAC_NHAN",
+        )
+        db.session.add(new_app)
+        db.session.flush()
 
-    new_app = Appointment(
-        id=new_lk_id,
-        patient_id=patient.id,
-        date=target_date,
-        time=db_time,
-        status="CHO_KHAM",
-    )
-    db.session.add(new_app)
-    db.session.flush()
+        for srv_id in unique_service_ids:
+            db.session.add(
+                AppointmentService(
+                    appointment_id=new_lk_id,
+                    service_id=srv_id,
+                )
+            )
 
-    for srv_id in unique_service_ids:
         db.session.add(
-            AppointmentService(
+            AppointmentDoctor(
                 appointment_id=new_lk_id,
-                service_id=srv_id,
+                doctor_id=chosen_doctor_id,
             )
         )
 
-    db.session.add(
-        AppointmentDoctor(
-            appointment_id=new_lk_id,
-            doctor_id=chosen_doctor_id,
-        )
-    )
+        db.session.commit()
+        return True, f"Đặt lịch khám thành công! Mã lịch của bạn là {new_lk_id}."
 
-    db.session.commit()
-    return True, f"Đặt lịch khám thành công! Mã lịch của bạn là {new_lk_id}."
+    except SQLAlchemyError:
+        db.session.rollback()
+        return False, "Chưa thể lưu lịch khám do lỗi hệ thống. Vui lòng thử lại."
 
 
 def cancel_appointment(appointment_id, account):
-    """Hủy lịch hẹn khi đang Chờ khám / Chờ xác nhận"""
+    """Chỉ cho hủy lịch hẹn khi đang ở trạng thái Chờ xác nhận (CHO_XAC_NHAN)"""
     patient = dao.get_patient_by_account(account)
     if not patient:
         return False, "Không tìm thấy hồ sơ bệnh nhân!"
@@ -228,9 +244,13 @@ def cancel_appointment(appointment_id, account):
     if not app_obj:
         return False, "Không tìm thấy lịch hẹn!"
 
-    if app_obj.status not in ("CHO_KHAM", "CHO_XAC_NHAN"):
-        return False, "Chỉ có thể hủy lịch hẹn đang ở trạng thái Chờ khám!"
+    if app_obj.status != "CHO_XAC_NHAN":
+        return False, "Chỉ có thể hủy lịch hẹn đang ở trạng thái Chờ xác nhận!"
 
-    app_obj.status = "DA_HUY"
-    db.session.commit()
-    return True, f"Đã hủy lịch hẹn {appointment_id}."
+    try:
+        app_obj.status = "DA_HUY"
+        db.session.commit()
+        return True, f"Đã hủy lịch hẹn {appointment_id}."
+    except SQLAlchemyError:
+        db.session.rollback()
+        return False, "Chưa thể hủy lịch hẹn do lỗi hệ thống. Vui lòng thử lại."

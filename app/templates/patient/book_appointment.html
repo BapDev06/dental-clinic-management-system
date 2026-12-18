@@ -79,13 +79,19 @@
                         <label class="form-label fw-medium mb-0">Giới tính</label>
                         <div>
                             <div class="form-check mb-1">
-                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam"
-                                       {{ 'checked' if saved_gender in ['NAM', 'MALE'] else '' }}>
+                                {% if saved_gender in ['NAM', 'MALE'] %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam" checked>
+                                {% else %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam">
+                                {% endif %}
                                 <label class="form-check-label" for="genderMale">Nam</label>
                             </div>
                             <div class="form-check mb-0">
-                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ"
-                                       {{ 'checked' if saved_gender in ['NU', 'NỮ', 'FEMALE'] else '' }}>
+                                {% if saved_gender in ['NU', 'NỮ', 'FEMALE'] %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ" checked>
+                                {% else %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ">
+                                {% endif %}
                                 <label class="form-check-label" for="genderFemale">Nữ</label>
                             </div>
                         </div>
@@ -133,7 +139,8 @@
 
                     <div class="col-md-6">
                         <label for="appointment_date" class="form-label fw-medium">Ngày khám</label>
-                        <input type="date" id="appointment_date" name="appointment_date" class="form-control" required>
+                        <input type="date" id="appointment_date" name="appointment_date"
+                               class="form-control" min="{{ today }}" required>
                     </div>
 
                     <div class="col-md-6">
@@ -148,8 +155,10 @@
 
                     <div class="col-12">
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="saveInfo" name="save_info">
-                            <label class="form-check-label text-secondary" for="saveInfo">Lưu thông tin</label>
+                            <input class="form-check-input" type="checkbox" id="saveInfo" name="save_info" value="1" checked>
+                            <label class="form-check-label text-secondary" for="saveInfo">
+                                Lưu thông tin
+                            </label>
                         </div>
                     </div>
 

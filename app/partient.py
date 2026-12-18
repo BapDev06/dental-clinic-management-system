@@ -1,4 +1,5 @@
 #ThanhTuan
+from datetime import datetime
 from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user, logout_user
 from app import app, dao
@@ -18,13 +19,14 @@ def book_appointment():
     err_msg = None
     msg = None
     patient = dao.get_patient_by_account(current_user)
+    today_str = datetime.now().strftime("%Y-%m-%d")
 
     if request.method.__eq__("POST"):
         fullname = (request.form.get("fullname") or "").strip()
         phone = (request.form.get("phone") or "").strip()
         service_ids = request.form.getlist("service_ids")
-        appointment_date = request.form.get("appointment_date")
-        time_slot = request.form.get("time_slot")
+        appointment_date = (request.form.get("appointment_date") or "").strip()
+        time_slot = (request.form.get("time_slot") or "").strip()
 
         if not fullname or not phone or not service_ids or not appointment_date or not time_slot:
             err_msg = "Vui lòng nhập đầy đủ thông tin và chọn ít nhất 1 dịch vụ!"
@@ -54,6 +56,7 @@ def book_appointment():
         patient=patient,
         services=dao.load_clinic_services(),
         doctors=dao.load_doctors_with_name(),
+        today=today_str,
         err_msg=err_msg,
         msg=msg,
     )
@@ -83,9 +86,9 @@ def payment():
         return redirect(url_for("appointments"))
 
     patient = dao.get_patient_by_account(current_user)
-    invoice = dao.load_latest_patient_invoice(current_user)
-    return render_template("patient/payment.html", patient=patient, invoice=invoice)
+    invoices = dao.load_unpaid_patient_invoices(current_user)
 
+    return render_template("patient/payment.html", patient=patient, invoices=invoices)
 
 @app.route("/patient/logout")
 @login_required

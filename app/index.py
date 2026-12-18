@@ -17,6 +17,7 @@ from app import app
 from . import dao, db, login
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
+from . import partient
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
 login.login_view = "login_my_user"

@@ -467,100 +467,38 @@ def load_patient_appointments(account):
     return grouped
 
 
-def load_latest_patient_invoice(account):
-    """Chỉ trả về hóa đơn khi lịch khám gần nhất đã khám xong (DA_KHAM)"""
+def load_unpaid_patient_invoices(account):
+    """Trả về TẤT CẢ hóa đơn chưa thanh toán (ChuaThanhToan) của bệnh nhân."""
     patient = get_patient_by_account(account)
     if not patient:
-        return None
+        return []
 
-    latest_app = db.session.scalar(
-        db.select(Appointment)
-        .where(
+    rows = (
+        db.session.query(Invoice, Appointment)
+        .join(Treatment, Invoice.treatment_id == Treatment.id)
+        .join(Appointment, Treatment.appointment_id == Appointment.id)
+        .filter(
             Appointment.patient_id == patient.id,
-            Appointment.status != "DA_HUY",
+            Invoice.payment_status == "ChuaThanhToan",
         )
-        .order_by(Appointment.date.desc(), Appointment.time.desc(), Appointment.id.asc())
-        .limit(1)
+        .order_by(Invoice.issued_on.desc(), Invoice.id.desc())
+        .all()
     )
 
-    if not latest_app or latest_app.status != "DA_KHAM":
-        return None
-
-    app_ids = [latest_app.id]
-
-    # 1. Tính tổng tiền dịch vụ của toàn bộ lần khám
-    treatments = db.session.scalars(
-        db.select(Treatment).where(Treatment.appointment_id.in_(app_ids))
-    ).all()
-    treatment_ids = [t.id for t in treatments]
-
-    service_amount = 0.0
-    if treatment_ids:
-        t_details = db.session.scalars(
-            db.select(TreatmentDetail).where(TreatmentDetail.treatment_id.in_(treatment_ids))
-        ).all()
-        for td in t_details:
-            service_amount += float(td.quantity or 1) * float(td.unit_price or 0)
-
-    if service_amount == 0:
-        app_services = db.session.scalars(
-            db.select(AppointmentService).where(AppointmentService.appointment_id == latest_app.id)
-        ).all()
-        for item in app_services:
-            if item.applied_price is not None:
-                service_amount += float(item.quantity or 1) * float(item.applied_price)
-            else:
-                srv = db.session.get(ClinicService, item.service_id)
-                if srv:
-                    service_amount += float(item.quantity or 1) * float(srv.price or 0)
-
-    # 2. Tính tổng tiền thuốc
-    medicine_amount = 0.0
-    try:
-        from app.models import prescriptions as pres_mod
-        Prescription = getattr(pres_mod, "Prescription", None)
-        PrescriptionDetail = getattr(pres_mod, "PrescriptionDetail", None)
-        Medicine = getattr(pres_mod, "Medicine", None)
-
-        if Prescription and PrescriptionDetail:
-            pres_query = db.select(Prescription.id)
-            if hasattr(Prescription, "appointment_id"):
-                pres_query = pres_query.where(Prescription.appointment_id.in_(app_ids))
-            elif hasattr(Prescription, "treatment_id") and treatment_ids:
-                pres_query = pres_query.where(Prescription.treatment_id.in_(treatment_ids))
-            else:
-                pres_query = None
-
-            if pres_query is not None:
-                pres_ids = db.session.scalars(pres_query).all()
-                if pres_ids:
-                    p_details = db.session.scalars(
-                        db.select(PrescriptionDetail).where(PrescriptionDetail.prescription_id.in_(pres_ids))
-                    ).all()
-                    for pd in p_details:
-                        qty = float(pd.quantity or 1)
-                        price = getattr(pd, "unit_price", None)
-                        if price is None and Medicine and getattr(pd, "medicine_id", None):
-                            med = db.session.get(Medicine, pd.medicine_id)
-                            price = getattr(med, "price", None) or getattr(med, "unit_price", 0)
-                        medicine_amount += qty * float(price or 0)
-    except Exception:
-        medicine_amount = 0.0
-
-    # 3. Tính Thuế VAT (10%) và Tổng thanh toán
-    subtotal = service_amount + medicine_amount
-    vat_amount = round(subtotal * 0.1)
-    total_amount = subtotal + vat_amount
-
-    return {
-        "appointment_id": latest_app.id,
-        "patient_name": getattr(patient, "name", None) or getattr(account, "username", ""),
-        "service_amount": service_amount,
-        "medicine_amount": medicine_amount,
-        "vat_amount": vat_amount,
-        "total_amount": total_amount,
-    }
-
+    patient_name = getattr(patient, "name", None) or getattr(account, "username", "")
+    return [
+        {
+            "invoice_id": inv.id,
+            "appointment_id": appt.id,
+            "patient_name": patient_name,
+            "service_amount": float(inv.service_total or 0),
+            "medicine_amount": float(inv.medicine_total or 0),
+            "vat_amount": float(inv.vat or 0),
+            "total_amount": float(inv.total or 0),
+            "status": inv.payment_status,
+        }
+        for inv, appt in rows
+    ]
 
 # NN
 
