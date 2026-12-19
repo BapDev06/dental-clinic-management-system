@@ -30,7 +30,7 @@ Các phiên bản thư viện được ghi trong [`requirements.txt`](requiremen
 
 | Chức năng | Nội dung |
 | --- | --- |
-| Đặt lịch khám | Đặt trực tuyến hoặc tại quầy; chọn bác sĩ, thời gian và dịch vụ; kiểm tra trùng giờ và giới hạn 5 lịch/bác sĩ/ngày. |
+| Đặt lịch khám | Bệnh nhân đặt trực tuyến, chọn ngày giờ và một hoặc nhiều dịch vụ cho cùng một mã lịch. Nếu bệnh nhân không chọn bác sĩ, hệ thống tìm bác sĩ còn lịch trống. |
 | Lập phiếu điều trị | Ghi chẩn đoán, hướng điều trị và các dịch vụ thực hiện. |
 | Kê thuốc | Ghi thuốc, liều dùng, đơn vị và số ngày; kiểm tra hạn sử dụng và danh mục được phép. |
 | Hóa đơn và thanh toán | Tổng hợp tiền dịch vụ, thuốc, VAT 10% theo đề bài và tổng thanh toán. |
@@ -67,13 +67,11 @@ Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng
 | --- | --- |
 | [`app/models/`](app/models/) | Model SQLAlchemy ánh xạ bảng và quan hệ trong MySQL, chẳng hạn bệnh nhân, lịch khám, phiếu điều trị và hóa đơn. |
 | [`app/index.py`](app/index.py) | Khai báo route bằng `@app.route(...)` trên ứng dụng Flask được tạo trong `app/__init__.py`. Các route nhận yêu cầu, kiểm tra quyền và gọi phần xử lý nghiệp vụ. |
-| [`app/services/`](app/services/) | Logic nghiệp vụ và tích hợp dùng từ các route, chẳng hạn kiểm tra trùng lịch, giới hạn 5 lịch mỗi bác sĩ mỗi ngày, tính tiền hóa đơn và gửi xác nhận đặt lịch qua Email/SMS. |
+| [`app/services/`](app/services/) | Kiểm tra trùng giờ và giới hạn 5 lịch mỗi bác sĩ mỗi ngày, xử lý phiếu điều trị và kiểm tra đơn thuốc trước khi lưu. |
 | [`app/templates/`](app/templates/) | Mẫu HTML/Jinja mà Flask dùng để hiển thị website. Các màn hình danh sách khám, quản lý lịch và tra cứu lịch có thể đặt trong nhóm lịch khám, còn phiếu điều trị có nhóm riêng. |
 | [`app/static/`](app/static/) | CSS, JavaScript và ảnh được phục vụ trực tiếp cho trình duyệt. |
 | [`docs/mockups/`](docs/mockups/) | Bản thiết kế giao diện và mô tả xử lý từng màn hình để đưa vào báo cáo, gồm thao tác của người dùng, dữ liệu cần kiểm tra và cách hiển thị kết quả hoặc lỗi. |
-| [`tests/`](tests/) | Mã kiểm thử chức năng và kiểm thử tích hợp, chẳng hạn đặt lịch trùng giờ, từ chối thuốc quá hạn và kiểm tra số tiền trên hóa đơn. |
-
-Các thư mục trống có file `.gitkeep` để Git có thể theo dõi cấu trúc thư mục.
+| [`tests/`](tests/) | Kiểm thử phân quyền, điều kiện gọi khám, lưu thông tin bệnh nhân và dữ liệu kê thuốc bằng SQLite trong bộ nhớ. |
 
 ## Cài đặt và chạy
 
