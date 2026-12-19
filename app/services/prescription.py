@@ -6,6 +6,13 @@ from ..models.prescriptions import Prescription, PrescriptionDetail
 from .clinic import clinic_date
 
 
+# Giao diện và bước kiểm tra khi lưu dùng chung danh sách đơn vị.
+DOSE_UNITS = (
+    "viên/ngày", "viên/lần", "lần/ngày", "gói/ngày",
+    "gói/lần", "giọt/lần", "ml/lần", "ml/ngày",
+)
+
+
 class PrescriptionFormError(ValueError):
     """Dữ liệu đơn thuốc cần sửa trước khi lưu."""
 
@@ -31,13 +38,18 @@ def medication_rejection(medication, on_date):
 
 
 def positive_int(value, label, row_number):
-    try:
-        amount = int(value)
-    except ValueError:
-        amount = 0
-    # Giữ giá trị trong phạm vi của cột INT có dấu trong MySQL.
+    error = f"Dòng {row_number}: {label} phải là số nguyên dương hợp lệ."
+    # Chỉ nhận chữ số 0–9 như giao diện. int() có thể tự hiểu "1_0" thành 10.
+    if not value.isascii() or not value.isdigit():
+        raise PrescriptionFormError(error)
+
+    # Bỏ số 0 ở đầu và chặn chuỗi quá dài trước khi chuyển sang INT của MySQL.
+    digits = value.lstrip("0")
+    if not digits or len(digits) > 10:
+        raise PrescriptionFormError(error)
+    amount = int(digits)
     if not 1 <= amount <= 2_147_483_647:
-        raise PrescriptionFormError(f"Dòng {row_number}: {label} phải là số nguyên dương hợp lệ.")
+        raise PrescriptionFormError(error)
     return amount
 
 
@@ -82,11 +94,11 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
             raise PrescriptionFormError(f"Dòng {number} ({medication.name}): {reason.lower()}.")
         if medication_id in seen:
             raise PrescriptionFormError(f"Dòng {number}: {medication.name} đã có trong đơn.")
-        # Chuẩn hóa cả khi gửi trực tiếp tới Flask, ví dụ "lần/ ngày" thành "lần/ngày".
-        dose_unit = "/".join(part.strip() for part in row["dose_unit"].split("/"))
-        if len(dose_unit) > 30 or not any(char.isalpha() for char in dose_unit):
+        # Kiểm tra lại từng dòng, kể cả khi gửi trực tiếp tới Flask.
+        dose_unit = row["dose_unit"]
+        if dose_unit not in DOSE_UNITS:
             raise PrescriptionFormError(
-                f"Dòng {number}: đơn vị liều dùng phải có chữ cái và tối đa 30 ký tự, ví dụ viên/ngày."
+                f"Dòng {number}: vui lòng chọn đơn vị liều dùng trong danh sách."
             )
         seen.add(medication_id)
         details.append(PrescriptionDetail(

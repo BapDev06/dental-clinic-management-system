@@ -1,30 +1,47 @@
 #ThanhTuan
+from datetime import datetime
 from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user, logout_user
 from app import app, dao
 from app.services import partient_appointment as appointment_service
+from flask import abort, render_template, request, redirect, url_for, flash
+
+# Đổi thành "/login" nếu màn hình đăng nhập trong app/index.py không nằm ở "/"
+LOGIN_URL = "/"
 
 
-def _is_doctor_account(user):
-    return str(getattr(user, "role", "")).upper() in ("DOCTOR", "BAC_SI")
+def _redirect_if_not_patient(user):
+    """Chỉ cho phép vai trò bệnh nhân truy cập /patient/*; sai vai trò trả về 403 Forbidden."""
+    role = getattr(user, "role", None)
+    keys = {
+        str(v).strip().lower().replace("_", "-")
+        for v in (getattr(role, "name", None), getattr(role, "value", None), role)
+        if v is not None
+    }
+    if keys & {"benh-nhan", "patient"}:
+        return None
+
+    abort(403)
 
 
 @app.route("/patient/book-appointment", methods=["get", "post"])
 @login_required
 def book_appointment():
-    if _is_doctor_account(current_user):
-        return redirect(url_for("appointments"))
+    blocked = _redirect_if_not_patient(current_user)
+    if blocked:
+        return blocked
 
     err_msg = None
     msg = None
     patient = dao.get_patient_by_account(current_user)
+    today_str = datetime.now().strftime("%Y-%m-%d")
 
     if request.method.__eq__("POST"):
         fullname = (request.form.get("fullname") or "").strip()
         phone = (request.form.get("phone") or "").strip()
         service_ids = request.form.getlist("service_ids")
-        appointment_date = request.form.get("appointment_date")
-        time_slot = request.form.get("time_slot")
+        appointment_date = (request.form.get("appointment_date") or "").strip()
+        time_slot = (request.form.get("time_slot") or "").strip()
 
         if not fullname or not phone or not service_ids or not appointment_date or not time_slot:
             err_msg = "Vui lòng nhập đầy đủ thông tin và chọn ít nhất 1 dịch vụ!"
@@ -54,6 +71,7 @@ def book_appointment():
         patient=patient,
         services=dao.load_clinic_services(),
         doctors=dao.load_doctors_with_name(),
+        today=today_str,
         err_msg=err_msg,
         msg=msg,
     )
@@ -62,8 +80,9 @@ def book_appointment():
 @app.route("/patient/appointment-history", methods=["get", "post"])
 @login_required
 def appointment_history():
-    if _is_doctor_account(current_user):
-        return redirect(url_for("appointments"))
+    blocked = _redirect_if_not_patient(current_user)
+    if blocked:
+        return blocked
 
     if request.method.__eq__("POST"):
         appointment_id = request.form.get("appointment_id")
@@ -79,16 +98,18 @@ def appointment_history():
 @app.route("/patient/payment")
 @login_required
 def payment():
-    if _is_doctor_account(current_user):
-        return redirect(url_for("appointments"))
+    blocked = _redirect_if_not_patient(current_user)
+    if blocked:
+        return blocked
 
     patient = dao.get_patient_by_account(current_user)
-    invoice = dao.load_latest_patient_invoice(current_user)
-    return render_template("patient/payment.html", patient=patient, invoice=invoice)
+    invoices = dao.load_unpaid_patient_invoices(current_user)
+
+    return render_template("patient/payment.html", patient=patient, invoices=invoices)
 
 
 @app.route("/patient/logout")
 @login_required
 def logout_patient():
     logout_user()
-    return redirect("/")
+    return redirect(LOGIN_URL)

@@ -1,0 +1,199 @@
+{% extends "layout/clinic.html" %}
+
+{% block title %}Báo cáo doanh thu · Nha Khoa TNT{% endblock %}
+
+{% block content %}
+    <h1 class="h3">Báo cáo doanh thu</h1>
+
+    <!-- Phần 1: quản lý chọn điều kiện rồi bấm Xem báo cáo. -->
+    <form method="get" class="row g-3 align-items-end mb-4">
+        <div class="col-md-3">
+            <label for="thang" class="form-label">Tháng</label>
+            <input type="month" id="thang" name="thang" value="{{ thang }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-md-4">
+            <label for="ma_bac_si" class="form-label">Bác sĩ</label>
+            <select id="ma_bac_si" name="ma_bac_si" class="form-select">
+                <option value="">Tất cả bác sĩ</option>
+                {% for bs in ds_bac_si %}
+                    <option value="{{ bs.id }}"
+                            {% if bs.id == ma_bac_si %}selected{% endif %}>
+                        {{ bs.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-auto">
+            <button type="submit" class="btn btn-dark">Xem báo cáo</button>
+        </div>
+    </form>
+
+    <!-- Phần 2: bốn chỉ số giống phần Thống kê tổng quan trong MockFlow. -->
+    <h2 class="h5">Thống kê tổng quan</h2>
+    <div class="row g-2 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card p-3">
+                Tổng doanh thu
+                <strong>{{ "{:,.0f}".format(tong_doanh_thu).replace(",", ".") }} đ</strong>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card p-3">
+                Số hóa đơn
+                <strong>{{ so_hoa_don }}</strong>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card p-3">
+                Giá trị hóa đơn trung bình
+                <strong>{{ "{:,.0f}".format(trung_binh_hoa_don).replace(",", ".") }} đ</strong>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card p-3">
+                Số bệnh nhân
+                <strong>{{ so_benh_nhan }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h5 mt-4">Xu hướng doanh thu theo ngày (triệu đồng)</h2>
+
+    <div class="row g-3 mb-4">
+        <!-- Bên trái: biểu đồ chiếm 8/12 chiều rộng trên màn hình lớn. -->
+        <div class="col-lg-8">
+            <div class="card p-3">
+                <div style="height: 280px;">
+                    <canvas id="bieuDoDoanhThu"
+                            role="img"
+                            aria-label="Biểu đồ doanh thu từng ngày trong tháng">
+                    </canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bên phải: khung tổng kết. -->
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header fw-bold">Tổng kết</div>
+
+                <table class="table mb-0">
+                    <tbody>
+                    <tr>
+                        <th>Cao nhất ngày</th>
+                        <td>{{ "{:,.0f}".format(cao_nhat).replace(",", ".") }} đ</td>
+                    </tr>
+                    <tr>
+                        <th>Thấp nhất ngày</th>
+                        <td>{{ "{:,.0f}".format(thap_nhat).replace(",", ".") }} đ</td>
+                    </tr>
+                    <tr>
+                        <th>Trung bình/ngày</th>
+                        <td>{{ "{:,.0f}".format(trung_binh_ngay).replace(",", ".") }} đ</td>
+                    </tr>
+                    <tr>
+                        <th>Số ngày</th>
+                        <td>{{ so_ngay }}</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- Phần 3: mỗi ngày trong tháng tương ứng một dòng. -->
+    <h2 class="h5">Chi tiết doanh thu</h2>
+    <table class="table table-bordered">
+        <thead>
+        <tr>
+            <th>Ngày</th>
+            <th>Doanh thu</th>
+            <th>Số hóa đơn</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for ngay, dong in chi_tiet_trang %}
+            <tr>
+                <td>{{ ngay.strftime("%d/%m/%Y") }}</td>
+                <td>{{ "{:,.0f}".format(dong.doanh_thu).replace(",", ".") }} đ</td>
+                <td>{{ dong.so_hoa_don }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="text-secondary">
+        Hiển thị {{ tu_dong }}–{{ den_dong }} trong {{ so_ngay }} ngày
+    </p>
+
+    <nav class="d-flex justify-content-center gap-2 mb-4"
+         aria-label="Phân trang chi tiết doanh thu">
+
+        {% if trang > 1 %}
+            <a class="btn btn-outline-dark"
+               href="{{ url_for('manager_revenue', thang=thang,
+                            ma_bac_si=ma_bac_si, trang=trang-1) }}">
+                ‹
+            </a>
+        {% endif %}
+
+        {% for so in range(1, tong_trang + 1) %}
+            <a class="btn {{ 'btn-dark' if so == trang else 'btn-outline-dark' }}"
+               href="{{ url_for('manager_revenue', thang=thang,
+                            ma_bac_si=ma_bac_si, trang=so) }}">
+                {{ so }}
+            </a>
+        {% endfor %}
+
+        {% if trang < tong_trang %}
+            <a class="btn btn-outline-dark"
+               href="{{ url_for('manager_revenue', thang=thang,ma_bac_si=ma_bac_si, trang=trang+1) }}">
+                ›
+            </a>
+        {% endif %}
+    </nav>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+    <script>
+        // Python gửi sang hai danh sách cùng thứ tự.
+        // Ví dụ: ngày [1, 2, 3] tương ứng tiền triệu [0.33, 0, 0.7799].
+        const nhanNgay = {{ nhan_ngay | tojson }};
+        const doanhThu = {{ doanh_thu_trieu | tojson }};
+
+        const khungVe = document.getElementById("bieuDoDoanhThu");
+
+        new Chart(khungVe, {
+            type: "line",
+            data: {
+                labels: nhanNgay,
+                datasets: [{
+                    label: "Doanh thu (triệu đồng)",
+                    data: doanhThu,
+                    borderColor: "#1f2937",
+                    backgroundColor: "rgba(31, 41, 55, 0.12)",
+                    fill: true,
+                    pointRadius: 2,
+                    tension: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {display: false}
+                },
+                scales: {
+                    x: {
+                        title: {display: true, text: "Ngày trong tháng"}
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: {display: true, text: "Triệu đồng"}
+                    }
+                }
+            }
+        });
+    </script>
+{% endblock %}

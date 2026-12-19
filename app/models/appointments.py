@@ -25,6 +25,10 @@ class Patient(db.Model):
     name = db.Column("hoTen", db.String(100), nullable=False)
     birth_date = db.Column("ngaySinh", db.Date)
     gender = db.Column("gioiTinh", db.String(10))
+    # Dùng chung cho hồ sơ bệnh nhân và biểu mẫu đặt lịch ở lần đăng nhập sau.
+    phone = db.Column("SDT", db.String(15))
+    email = db.Column("email", db.String(100))
+    address = db.Column("diaChi", db.String(255))
 
 
 class ClinicService(db.Model):

@@ -1,3 +1,4 @@
+
 <!--Thanh Tuấn - giao diện đăng nhập-->
 
 {# app/templates/Authentication/login.html — Trang đăng nhập, nhận vai trò, tên tài khoản và mật khẩu. -#}
@@ -8,6 +9,11 @@
 {% block heading %}Đăng nhập{% endblock %}
 
 {% block content %}
+
+<p class="text-center mb-3">
+    Chào mừng đến với hệ thống nha khoa
+</p>
+
 <form method="post" action="{{ url_for('login_my_user') }}">
     {% if csrf_token %}
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

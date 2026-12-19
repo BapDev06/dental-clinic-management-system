@@ -29,10 +29,12 @@
         </label>
         <label>
             <span>Đơn vị liều dùng</span>
-            <input name="dose_unit" class="form-control" list="dose-unit-options"
-                   placeholder="VD: viên/ngày, lần/ngày" maxlength="30" required
-                   pattern=".*\p{L}.*" title="Đơn vị phải có chữ cái, ví dụ viên/ngày."
-                   value="{{ row.dose_unit }}">
+            <select name="dose_unit" class="form-select" required>
+                <option value="">Chọn đơn vị</option>
+                {% for unit in dose_units %}
+                <option value="{{ unit }}"{% if row.dose_unit == unit %} selected{% endif %}>{{ unit }}</option>
+                {% endfor %}
+            </select>
         </label>
         <label>
             <span>Số ngày</span>
@@ -131,15 +133,6 @@
     <section aria-labelledby="medications-form-title">
         <h2 class="rx-divider" id="medications-form-title">Kê thuốc</h2>
         <div class="rx-form-body">
-            {# Các dòng thuốc dùng chung gợi ý. Bác sĩ vẫn có thể nhập đơn vị khác. #}
-            <datalist id="dose-unit-options">
-                <option value="viên/ngày"></option>
-                <option value="viên/lần"></option>
-                <option value="lần/ngày"></option>
-                <option value="gói/ngày"></option>
-                <option value="giọt/lần"></option>
-                <option value="ml/lần"></option>
-            </datalist>
             <div data-prescription-rows>
                 {% for row in rows %}
                 {{ medication_row(row) }}

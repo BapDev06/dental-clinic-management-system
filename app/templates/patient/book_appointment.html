@@ -44,48 +44,55 @@
             <div class="alert alert-success">{{ msg }}</div>
             {% endif %}
 
-            {% set saved_dob = patient.birth_date if (patient and patient.birth_date is defined) else (patient.dob if (patient and patient.dob is defined) else none) %}
-            {% set saved_phone = patient.phone if (patient and patient.phone is defined) else (patient.phone_number if (patient and patient.phone_number is defined) else '') %}
-            {% set saved_gender = (patient.gender|string)|upper if (patient and patient.gender) else 'NAM' %}
+            {# Khi đặt lịch lỗi, giữ dữ liệu vừa nhập để bệnh nhân chỉnh lại và gửi tiếp. #}
+            {% set draft = request.form if err_msg else {} %}
+            {% set saved_gender = draft.get('gender', patient.gender or 'Nam')|upper %}
+            {% set selected_services = request.form.getlist('service_ids') if err_msg else [] %}
 
             <form method="post" action="{{ url_for('book_appointment') }}">
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label for="fullname" class="form-label fw-medium">Họ và tên</label>
                         <input type="text" id="fullname" name="fullname" class="form-control"
-                               value="{{ patient.name if patient and patient.name else '' }}"
+                               value="{{ draft.get('fullname', patient.name or '') }}"
                                placeholder="Nhập họ và tên" required>
                     </div>
                     <div class="col-md-6">
                         <label for="address" class="form-label fw-medium">Địa chỉ</label>
                         <input type="text" id="address" name="address" class="form-control"
-                               value="{{ patient.address if patient and patient.address is defined and patient.address else '' }}"
+                               value="{{ draft.get('address', patient.address or '') }}" maxlength="255"
                                placeholder="Nhập địa chỉ">
                     </div>
 
                     <div class="col-12">
                         <label for="email" class="form-label fw-medium">Email</label>
                         <input type="email" id="email" name="email" class="form-control"
-                               value="{{ patient.email if patient and patient.email is defined and patient.email else '' }}"
+                               value="{{ draft.get('email', patient.email or '') }}" maxlength="100"
                                placeholder="example@gmail.com">
                     </div>
 
                     <div class="col-md-7">
                         <label for="dob" class="form-label fw-medium">Ngày sinh</label>
                         <input type="date" id="dob" name="dob" class="form-control"
-                               value="{{ saved_dob.strftime('%Y-%m-%d') if saved_dob and saved_dob.strftime is defined else (saved_dob or '') }}">
+                               value="{{ draft.get('dob', patient.birth_date or '') }}">
                     </div>
                     <div class="col-md-5 d-flex align-items-center justify-content-md-center gap-3">
                         <label class="form-label fw-medium mb-0">Giới tính</label>
                         <div>
                             <div class="form-check mb-1">
-                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam"
-                                       {{ 'checked' if saved_gender in ['NAM', 'MALE'] else '' }}>
+                                {% if saved_gender in ['NAM', 'MALE'] %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam" checked>
+                                {% else %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Nam">
+                                {% endif %}
                                 <label class="form-check-label" for="genderMale">Nam</label>
                             </div>
                             <div class="form-check mb-0">
-                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ"
-                                       {{ 'checked' if saved_gender in ['NU', 'NỮ', 'FEMALE'] else '' }}>
+                                {% if saved_gender in ['NU', 'NỮ', 'FEMALE'] %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ" checked>
+                                {% else %}
+                                <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Nữ">
+                                {% endif %}
                                 <label class="form-check-label" for="genderFemale">Nữ</label>
                             </div>
                         </div>
@@ -94,7 +101,7 @@
                     <div class="col-12">
                         <label for="phone" class="form-label fw-medium">Số điện thoại</label>
                         <input type="tel" id="phone" name="phone" class="form-control"
-                               value="{{ saved_phone or '' }}"
+                               value="{{ draft.get('phone', patient.phone or '') }}"
                                placeholder="Nhập số điện thoại" required>
                     </div>
 
@@ -110,6 +117,7 @@
                                            type="checkbox"
                                            name="service_ids"
                                            value="{{ s.id }}"
+                                           {% if s.id in selected_services %}checked{% endif %}
                                            id="srv{{ s.id }}">
                                     <label class="form-check-label" for="srv{{ s.id }}">{{ s.name }}</label>
                                 </div>
@@ -124,32 +132,36 @@
                     <div class="col-12">
                         <label for="doctor_id" class="form-label fw-medium">Bác sĩ</label>
                         <select id="doctor_id" name="doctor_id" class="form-select">
-                            <option value="" selected>Chọn bác sĩ</option>
+                            <option value="">Chọn bác sĩ</option>
                             {% for d in doctors %}
-                            <option value="{{ d.id }}">{{ d.name }}</option>
+                            <option value="{{ d.id }}" {% if draft.get('doctor_id') == d.id %}selected{% endif %}>{{ d.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="col-md-6">
                         <label for="appointment_date" class="form-label fw-medium">Ngày khám</label>
-                        <input type="date" id="appointment_date" name="appointment_date" class="form-control" required>
+                        <input type="date" id="appointment_date" name="appointment_date"
+                               class="form-control" min="{{ today }}" value="{{ draft.get('appointment_date', '') }}" required>
                     </div>
 
                     <div class="col-md-6">
                         <label for="time_slot" class="form-label fw-medium">Giờ khám</label>
                         <select id="time_slot" name="time_slot" class="form-select" required>
-                            <option value="" selected disabled>Chọn giờ khám</option>
+                            <option value="" {% if not draft.get('time_slot') %}selected{% endif %} disabled>Chọn giờ khám</option>
                             {% for slot in ['07:00', '08:00', '09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'] %}
-                            <option value="{{ slot }}">{{ slot }}</option>
+                            <option value="{{ slot }}" {% if draft.get('time_slot') == slot %}selected{% endif %}>{{ slot }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="col-12">
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="saveInfo" name="save_info">
-                            <label class="form-check-label text-secondary" for="saveInfo">Lưu thông tin</label>
+                            <input class="form-check-input" type="checkbox" id="saveInfo" name="save_info" value="1"
+                                   {% if not err_msg or draft.get('save_info') %}checked{% endif %}>
+                            <label class="form-check-label text-secondary" for="saveInfo">
+                                Lưu thông tin
+                            </label>
                         </div>
                     </div>
 

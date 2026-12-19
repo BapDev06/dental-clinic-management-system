@@ -1,20 +1,24 @@
 """app/index.py — Khai báo trực tiếp các route Flask cho đăng nhập, đăng ký và bác sĩ."""
 
+# NN
+from calendar import monthrange
+from datetime import date, datetime, timedelta
 from functools import wraps
 from hmac import compare_digest
 from itertools import zip_longest
 from secrets import token_urlsafe
+from .services.clinic import clinic_date
 
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import app, dao, db, login
+# Thanh Tuấn - 2 dòng
+from app import app
+from . import dao, db, login
+from . import partient
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
-
-#Thanh Tuấn - 2 dòng
-from app import app, partient
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
 login.login_view = "login_my_user"
@@ -48,7 +52,7 @@ def validate_form_token(csrf_token):
 
 @app.route("/")
 @app.route("/login", methods=["GET", "POST"])
-def login_my_user(): #giúp Flask-Login ghi nhận người dùng đã đăng nhập.
+def login_my_user():  # giúp Flask-Login ghi nhận người dùng đã đăng nhập.
     csrf_token = get_form_token("login_csrf_token")
     err_msg = None
     if request.method == "POST":
@@ -79,9 +83,23 @@ def login_my_user(): #giúp Flask-Login ghi nhận người dùng đã đăng nh
                 session.clear()
                 login_user(account)
                 return redirect(url_for("book_appointment"))
-        else:
-            # Phần này quản lý và thu ngân để xử lý đăng nhập và chuyển sang trang mới nha Nghĩa
-            err_msg = "Khu vực làm việc cho vai trò này chưa được triển khai."
+        # NN -dang nhap thu ngan
+        elif account.role == "thu-ngan" and account.employee_id:
+            # account.role lấy từ database, còn role lấy từ ô chọn trên giao diện.
+            if role != "thu-ngan":
+                err_msg = "Vui lòng chọn vai trò Thu ngân."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("cashier_appointments"))
+            # - dang nhap quan li
+        elif account.role == "quan-ly" and account.employee_id:
+            if role != "quan-ly":
+                err_msg = "Vui lòng chọn vai trò Quản lý."
+            else:
+                session.clear()
+                login_user(account)
+                return redirect(url_for("manager_revenue"))
 
     return render_template("Authentication/login.html", err_msg=err_msg, csrf_token=csrf_token)
 
@@ -90,19 +108,17 @@ def login_my_user(): #giúp Flask-Login ghi nhận người dùng đã đăng nh
 def register_my_user():
     csrf_token = get_form_token("register_csrf_token")
     err_msg = None
-    fullname = ""
     username = ""
     if request.method == "POST":
         validate_form_token(csrf_token)
-        fullname = request.form.get("fullname", "").strip()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
 
-        if not fullname or not username or not password:
-            err_msg = "Vui lòng nhập họ tên, tên tài khoản và mật khẩu."
-        elif len(fullname) > 100 or len(username) > 50 or len(password) > 256:
-            err_msg = "Họ tên, tên tài khoản hoặc mật khẩu vượt quá độ dài cho phép."
+        if not username or not password:
+            err_msg = "Vui lòng nhập tên tài khoản và mật khẩu."
+        elif len(username) > 50 or len(password) > 256:
+            err_msg = "Tên tài khoản hoặc mật khẩu vượt quá độ dài cho phép."
         elif password != confirm:
             err_msg = "Mật khẩu xác nhận không khớp!"
         else:
@@ -110,7 +126,8 @@ def register_my_user():
                 if dao.load_account_by_username(username):
                     err_msg = "Tên tài khoản này đã tồn tại!"
                 else:
-                    dao.register_patient_account(fullname, username, password)
+                    # Tạm truyền username làm Patient.name để thỏa cột NOT NULL khi chưa có ô Họ tên
+                    dao.register_patient_account(username, username, password)
             except SQLAlchemyError:
                 db.session.rollback()
                 err_msg = "Chưa thể đăng ký tài khoản. Vui lòng kiểm tra tên tài khoản hoặc thử lại."
@@ -123,7 +140,6 @@ def register_my_user():
         "Authentication/register.html",
         err_msg=err_msg,
         csrf_token=csrf_token,
-        fullname=fullname,
         username=username,
     )
 
@@ -131,6 +147,7 @@ def register_my_user():
 # Route bác sĩ dùng chung kiểm tra đăng nhập và quyền cho từng yêu cầu.
 def doctor_required(view):
     """Chỉ áp dụng kiểm tra quyền cho các route bác sĩ."""
+
     @login_required
     @wraps(view)
     def guarded_view(*args, **kwargs):
@@ -154,6 +171,35 @@ def doctor_csrf_token():
     return csrf_token
 
 
+@app.errorhandler(403)
+@app.errorhandler(404)
+def access_error(error):
+    # Trang lỗi luôn dẫn về đúng vai trò, kể cả khi người dùng mở trực tiếp một URL.
+    endpoint, label = "login_my_user", "Đăng nhập"
+    tokens = {}
+    if current_user.is_authenticated:
+        if current_user.is_doctor:
+            endpoint, label = "appointments", "Danh sách chờ khám"
+            tokens["csrf_token"] = doctor_csrf_token()
+        elif current_user.role in ("thu-ngan", "quan-ly"):
+            if current_user.role == "thu-ngan":
+                endpoint, label = "cashier_appointments", "Quản lý lịch hẹn"
+            else:
+                endpoint, label = "manager_revenue", "Báo cáo doanh thu"
+            tokens["staff_logout_token"] = get_form_token("staff_logout_token")
+        elif current_user.role in ("benh-nhan", "patient"):
+            endpoint, label = "book_appointment", "Đặt lịch khám"
+
+    # Tránh vòng lặp nếu tài khoản không đủ điều kiện vào chính trang của mình.
+    if request.endpoint == endpoint:
+        endpoint, label = "login_my_user", "Đăng nhập"
+
+    return render_template(
+        "errors/access.html", code=error.code, back_url=url_for(endpoint), back_label=label,
+        **tokens,
+    ), error.code
+
+
 def validate_doctor_form():
     csrf_token = session.get("doctor_csrf_token")
     submitted_token = request.form.get("csrf_token", "")
@@ -161,7 +207,7 @@ def validate_doctor_form():
         abort(400, description="Biểu mẫu đã hết hiệu lực. Vui lòng tải lại trang.")
 
 
-@app.route("/doctor/logout", methods=["POST"]) #route đăng xuất bác sĩ, xóa token CSRF và chuyển về trang đăng nhập.
+@app.route("/doctor/logout", methods=["POST"])  # route đăng xuất bác sĩ, xóa token CSRF và chuyển về trang đăng nhập.
 @doctor_required
 def logout_doctor():
     # Chỉ nhận yêu cầu từ biểu mẫu trong phiên bác sĩ đang đăng nhập.
@@ -306,8 +352,12 @@ def save_prescription(appointment_id):
     # 1. Đọc các cột lặp từ form, giữ nguyên từng dòng để hiển thị lại khi có lỗi.
     validate_doctor_form()
     columns = [request.form.getlist(field) for field in PRESCRIPTION_FIELDS]
+    # Giữ nguyên ba ô số để Flask phát hiện cả khoảng trắng khi gửi trực tiếp.
     rows = [
-        dict(zip(PRESCRIPTION_FIELDS, (value.strip() for value in values), strict=True))
+        {
+            field: value if field in ("dose", "days", "quantity") else value.strip()
+            for field, value in zip(PRESCRIPTION_FIELDS, values, strict=True)
+        }
         for values in zip_longest(*columns, fillvalue="")
     ]
     instructions = request.form.get("instructions", "").strip()
@@ -388,9 +438,264 @@ def render_prescription_page(appointment_id, *, rows=None, instructions="", erro
         "doctor/prescription.html", doctor_name=g.doctor_name, appointment=appointment,
         treatment=treatment, treatment_services=treatment_services,
         saved_prescription=saved_prescription, medications=medications, lock_reason=lock_reason,
+        dose_units=prescription_service.DOSE_UNITS,
         details=details, rows=rows or [dict.fromkeys(PRESCRIPTION_FIELDS, "")],
         instructions=instructions, csrf_token=doctor_csrf_token(), error=error,
     ), status_code
+
+
+# NN
+
+def cashier_nav(tab_dang_mo):
+    # Mỗi mục gồm: tên tab, đường dẫn và tab đó có đang mở hay không.
+    return [
+        (
+            "Quản lý lịch hẹn và tiếp nhận",
+            url_for("cashier_appointments"),
+            tab_dang_mo == "lich_hen"
+        ),
+        (
+            "Hóa đơn và thanh toán",
+            url_for("cashier_invoices"),
+            tab_dang_mo == "hoa_don"
+        )
+    ]
+
+
+@app.route("/cashier/invoices", methods=["GET", "POST"])
+@login_required
+def cashier_invoices():
+    if current_user.role != "thu-ngan" or not current_user.employee_id:
+        abort(403)
+
+    # Dùng lại hai hàm bảo vệ form nhóm đã viết cho trang đăng nhập.
+    csrf_token = get_form_token("cashier_csrf_token")
+
+    if request.method == "POST":
+        validate_form_token(csrf_token)
+
+        ma_lich = request.form.get("maLK", "").strip()
+        thao_tac = request.form.get("thao_tac")
+
+        try:
+            if thao_tac == "lap":
+                ma_hd = dao.create_cashier_invoice(ma_lich, current_user.employee_id)
+                flash("Đã lập hóa đơn " + ma_hd + ".")
+
+            elif thao_tac == "xac_nhan":
+                phuong_thuc = request.form.get("phuong_thuc", "")
+                tien_khach_dua = request.form.get("tien_khach_dua", "").strip()
+
+                tien_thoi = dao.confirm_cashier_payment(
+                    ma_lich, current_user.employee_id, phuong_thuc, tien_khach_dua
+                )
+
+                if tien_thoi is None:
+                    flash("Đã xác nhận thanh toán chuyển khoản.")
+                else:
+                    so_tien = "{:,.0f}".format(tien_thoi).replace(",", ".")
+                    flash("Đã thanh toán. Tiền thối lại: " + so_tien + " đ.")
+
+            else:
+                abort(400)
+
+        except ValueError as loi:
+            db.session.rollback()
+            flash(str(loi))
+
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.exception("Không lưu được hóa đơn")
+            flash("Chưa lưu được hóa đơn. Vui lòng tra cứu lại và thử lại.")
+
+        # Sau khi bấm nút, quay về đúng lịch vừa mở.
+        # Nhờ vậy bấm F5 chỉ tải lại trang tra cứu.
+        return redirect(url_for("cashier_invoices", maLK=ma_lich))
+
+    # Phần GET vẫn làm nhiệm vụ tra cứu như bài trước.
+    ma_lich = request.args.get("maLK", "").strip()
+    ket_qua = None
+    loi = None
+
+    if ma_lich:
+        ket_qua = dao.load_cashier_visit(ma_lich)
+        if ket_qua is None:
+            loi = "Không tìm thấy mã lịch khám."
+
+    return render_template(
+        "cashier/invoices.html",
+        ds_chua_thanh_toan=dao.load_unpaid_invoices(),  # Dòng mới
+        ma_lich=ma_lich,
+        ket_qua=ket_qua,
+        loi=loi,
+        csrf_token=csrf_token,
+        staff_logout_token=get_form_token("staff_logout_token"),
+        nav_items=cashier_nav("hoa_don")
+    )
+
+
+@app.route("/staff/logout", methods=["POST"])
+@login_required
+def logout_staff():
+    # Chỉ hai vai trò này dùng nút đăng xuất của nhân viên.
+    if current_user.role not in ("thu-ngan", "quan-ly"):
+        abort(403)
+
+    validate_form_token(get_form_token("staff_logout_token"))
+    logout_user()
+    session.clear()
+    return redirect(url_for("login_my_user"))
+
+
+@app.route("/manager/revenue")
+@login_required
+def manager_revenue():
+    # Kiểm tra cả khi người dùng tự gõ địa chỉ /manager/revenue.
+    if current_user.role != "quan-ly" or not current_user.employee_id:
+        abort(403)
+
+    # Ô chọn tháng của HTML gửi giá trị dạng "2026-11".
+    thang = request.args.get("thang", date.today().strftime("%Y-%m"))
+    ma_bac_si = request.args.get("ma_bac_si", "")
+
+    try:
+        dau_thang = datetime.strptime(thang, "%Y-%m").date()
+        so_ngay = monthrange(dau_thang.year, dau_thang.month)[1]
+        dau_thang_sau = dau_thang + timedelta(days=so_ngay)
+    except (ValueError, OverflowError):
+        abort(400, description="Tháng báo cáo không hợp lệ.")
+
+    # Hàm lấy danh sách bác sĩ đã có sẵn trong dao.py của nhóm.
+    ds_bac_si = dao.load_doctors_with_name()
+    hoa_don = dao.load_revenue_invoices(dau_thang, dau_thang_sau, ma_bac_si)
+
+    # Tạo sẵn từng ngày để ngày không có khách vẫn hiện doanh thu 0.
+    theo_ngay = {}
+    for i in range(so_ngay):
+        ngay = dau_thang + timedelta(days=i)
+        theo_ngay[ngay] = {"doanh_thu": 0, "so_hoa_don": 0}
+
+    tong_doanh_thu = 0
+    benh_nhan = set()
+
+    for hd in hoa_don:
+        ngay = hd.ngay_thu.date()
+        theo_ngay[ngay]["doanh_thu"] += hd.so_tien
+        theo_ngay[ngay]["so_hoa_don"] += 1
+        tong_doanh_thu += hd.so_tien
+        benh_nhan.add(hd.ma_benh_nhan)
+
+    so_hoa_don = len(hoa_don)
+    trung_binh_hoa_don = 0
+    if so_hoa_don > 0:
+        trung_binh_hoa_don = tong_doanh_thu / so_hoa_don
+
+    # Mỗi phần tử gồm ngày và số liệu của ngày đó.
+    # Ví dụ: (ngày 01/11, {"doanh_thu": 300000, "so_hoa_don": 1})
+    ds_ngay = list(theo_ngay.items())
+
+    # Biểu đồ dùng đơn vị triệu đồng giống MockFlow.
+    nhan_ngay = []
+    doanh_thu_trieu = []
+
+    # Khung tổng kết vẫn dùng đơn vị đồng.
+    tien_tung_ngay = []
+
+    for ngay, dong in ds_ngay:
+        tien = dong["doanh_thu"]
+        nhan_ngay.append(ngay.day)
+        doanh_thu_trieu.append(float(tien / 1000000))
+        tien_tung_ngay.append(tien)
+
+    cao_nhat = max(tien_tung_ngay)
+    thap_nhat = min(tien_tung_ngay)
+    trung_binh_ngay = tong_doanh_thu / so_ngay
+
+    # Bảng chi tiết hiển thị 8 ngày mỗi trang.
+    moi_trang = 8
+    tong_trang = (so_ngay + moi_trang - 1) // moi_trang
+
+    trang = request.args.get("trang", 1, type=int)
+    trang = max(1, min(trang, tong_trang))
+
+    bat_dau = (trang - 1) * moi_trang
+    ket_thuc = min(bat_dau + moi_trang, so_ngay)
+    chi_tiet_trang = ds_ngay[bat_dau:ket_thuc]
+
+    return render_template(
+        "manager/revenue.html",
+        thang=thang,
+        ma_bac_si=ma_bac_si,
+        ds_bac_si=ds_bac_si,
+        nhan_ngay=nhan_ngay,
+        doanh_thu_trieu=doanh_thu_trieu,
+        cao_nhat=cao_nhat,
+        thap_nhat=thap_nhat,
+        trung_binh_ngay=trung_binh_ngay,
+        so_ngay=so_ngay,
+        chi_tiet_trang=chi_tiet_trang,
+        trang=trang,
+        tong_trang=tong_trang,
+        tu_dong=bat_dau + 1,
+        den_dong=ket_thuc,
+        tong_doanh_thu=tong_doanh_thu,
+        so_hoa_don=so_hoa_don,
+        so_benh_nhan=len(benh_nhan),
+        trung_binh_hoa_don=trung_binh_hoa_don,
+        staff_logout_token=get_form_token("staff_logout_token"),
+        nav_items=[
+            ("Báo cáo doanh thu", url_for("manager_revenue"), True)
+        ]
+    )
+
+
+@app.route("/cashier/appointments", methods=["GET", "POST"])
+@login_required
+def cashier_appointments():
+    # Kiểm tra quyền kể cả khi người dùng tự gõ URL.
+    if current_user.role != "thu-ngan" or not current_user.employee_id:
+        abort(403)
+
+    csrf_token = get_form_token("reception_csrf_token")
+
+    # POST: thu ngân vừa bấm Duyệt lịch hoặc Tiếp nhận.
+    if request.method == "POST":
+        validate_form_token(csrf_token)
+
+        ma_lich = request.form.get("ma_lich", "").strip()
+        thao_tac = request.form.get("thao_tac", "")
+
+        try:
+            dao.update_reception_status(
+                ma_lich, thao_tac, current_user.employee_id
+            )
+
+            if thao_tac == "duyet":
+                flash(f"Đã duyệt lịch {ma_lich}.")
+            else:
+                flash(f"Đã tiếp nhận bệnh nhân của lịch {ma_lich}.")
+
+        except ValueError as loi:
+            db.session.rollback()
+            flash(str(loi))
+
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.exception("Lỗi cập nhật lịch hẹn")
+            flash("Chưa cập nhật được lịch hẹn. Vui lòng thử lại.")
+
+        # Tải lại danh sách sau khi xử lý để hiện trạng thái mới.
+        return redirect(url_for("cashier_appointments"))
+
+    # GET: thu ngân mở trang để xem danh sách.
+    return render_template(
+        "cashier/appointments.html",
+        ds_lich=dao.load_reception_appointments(),
+        hom_nay=clinic_date(),
+        csrf_token=csrf_token,
+        staff_logout_token=get_form_token("staff_logout_token"),
+        nav_items=cashier_nav("lich_hen")
+    )
 
 
 if __name__ == "__main__":

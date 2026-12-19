@@ -42,18 +42,24 @@
                     <td class="py-3">{{ a.doctor_name or 'Chưa chỉ định' }}</td>
                     <td class="py-3">{{ a.service_name or '-' }}</td>
                     <td class="py-3">
-                        {% if a.status in ['CHO_KHAM', 'CHO_XAC_NHAN'] %}
+                        {% if a.status == 'CHO_XAC_NHAN' %}
+                            Chờ xác nhận
+                        {% elif a.status == 'DA_XAC_NHAN' %}
+                            Đã xác nhận
+                        {% elif a.status == 'CHO_KHAM' %}
                             Chờ khám
                         {% elif a.status == 'DANG_KHAM' %}
                             Đang khám
                         {% elif a.status == 'DA_KHAM' %}
                             Đã khám
-                        {% else %}
+                        {% elif a.status == 'DA_HUY' %}
                             Đã hủy
+                        {% else %}
+                            {{ a.status }}
                         {% endif %}
                     </td>
                     <td class="py-3 pe-4 text-center">
-                        {% if a.status in ['CHO_KHAM', 'CHO_XAC_NHAN'] %}
+                        {% if a.status == 'CHO_XAC_NHAN' %}
                         <form method="post" action="{{ url_for('appointment_history') }}" class="d-inline">
                             <input type="hidden" name="appointment_id" value="{{ a.id }}">
                             <button type="submit" class="btn btn-dark btn-sm rounded-3 px-3">

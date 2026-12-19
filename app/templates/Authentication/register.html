@@ -1,3 +1,4 @@
+
 <!--Thanh Tuấn - giao diện đăng ký-->
 
 {# app/templates/Authentication/register.html — Trang đăng ký tài khoản bệnh nhân, nhận họ tên, tên tài khoản và mật khẩu. -#}
@@ -8,6 +9,11 @@
 {% block heading %}Đăng ký {% endblock %}
 
 {% block content %}
+
+<p class="text-center mb-3">
+    Chào mừng đến với hệ thống nha khoa
+</p>
+
 <form method="post" action="{{ url_for('register_my_user') }}">
     {% if csrf_token %}
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

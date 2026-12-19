@@ -56,10 +56,8 @@ function validateMedicationRows() {
 
         for (const field of [fields.dose, fields.dose_unit, fields.days, fields.quantity]) {
             if (field.name === "dose_unit") {
-                field.value = normalizeDoseUnit(field.value);
-                // Kiểm tra cả mẫu chữ cái và giới hạn độ dài khai báo trên ô nhập.
-                if (!field.validity.valid || field.value.length > field.maxLength) {
-                    return showFieldError(field, "Đơn vị phải có chữ cái và tối đa 30 ký tự, ví dụ viên/ngày.");
+                if (!field.value) {
+                    return showFieldError(field, "Vui lòng chọn đơn vị liều dùng.");
                 }
             } else if (!/^[0-9]+$/.test(field.value) || !field.validity.valid) {
                 return showFieldError(field, "Vui lòng nhập số nguyên dương trong giới hạn cho phép.");
@@ -76,17 +74,6 @@ prescriptionForm.addEventListener("submit", (event) => {
     if (!validateMedicationRows()) event.preventDefault();
 });
 
-// Bỏ khoảng trắng quanh dấu "/" khi bác sĩ nhập tay, kể cả ở dòng mới.
-function normalizeDoseUnit(value) {
-    return value.split("/").map(part => part.trim()).join("/");
-}
-
-prescriptionRows.addEventListener("change", (event) => {
-    if (event.target.name === "dose_unit") {
-        event.target.value = normalizeDoseUnit(event.target.value);
-    }
-});
-
 // Thêm một dòng trống, hoặc điền thuốc vừa chọn từ danh mục.
 function addMedicationRow(medicationId = "") {
     if (!validateMedicationRows()) return;
@@ -94,7 +81,8 @@ function addMedicationRow(medicationId = "") {
     prescriptionRows.append(row);
     const select = row.querySelector('select[name="medication_id"]');
     select.value = medicationId;
-    row.querySelector(medicationId ? 'input[name="dose"]' : "select").focus();
+    const firstField = medicationId ? row.querySelector('input[name="dose"]') : select;
+    firstField.focus();
 }
 
 document.querySelector("[data-add-medication]").addEventListener("click", () => addMedicationRow());
@@ -110,7 +98,8 @@ prescriptionRows.addEventListener("click", (event) => {
 document.querySelectorAll("[data-pick-medication]").forEach((button) => {
     button.addEventListener("click", () => {
         const medicationId = button.dataset.pickMedication;
-        const selects = Array.from(prescriptionRows.querySelectorAll("select"));
+        // Chỉ tìm ô tên thuốc, tránh điền mã thuốc vào ô đơn vị đang trống.
+        const selects = Array.from(prescriptionRows.querySelectorAll('select[name="medication_id"]'));
         const existing = selects.find((select) => select.value === medicationId);
         if (existing) {
             showFieldError(existing, "Thuốc này đã có trong đơn.");
