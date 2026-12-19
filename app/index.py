@@ -108,19 +108,17 @@ def login_my_user():  # giúp Flask-Login ghi nhận người dùng đã đăng 
 def register_my_user():
     csrf_token = get_form_token("register_csrf_token")
     err_msg = None
-    fullname = ""
     username = ""
     if request.method == "POST":
         validate_form_token(csrf_token)
-        fullname = request.form.get("fullname", "").strip()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         confirm = request.form.get("confirm", "")
 
-        if not fullname or not username or not password:
-            err_msg = "Vui lòng nhập họ tên, tên tài khoản và mật khẩu."
-        elif len(fullname) > 100 or len(username) > 50 or len(password) > 256:
-            err_msg = "Họ tên, tên tài khoản hoặc mật khẩu vượt quá độ dài cho phép."
+        if not username or not password:
+            err_msg = "Vui lòng nhập tên tài khoản và mật khẩu."
+        elif len(username) > 50 or len(password) > 256:
+            err_msg = "Tên tài khoản hoặc mật khẩu vượt quá độ dài cho phép."
         elif password != confirm:
             err_msg = "Mật khẩu xác nhận không khớp!"
         else:
@@ -128,7 +126,8 @@ def register_my_user():
                 if dao.load_account_by_username(username):
                     err_msg = "Tên tài khoản này đã tồn tại!"
                 else:
-                    dao.register_patient_account(fullname, username, password)
+                    # Tạm truyền username làm Patient.name để thỏa cột NOT NULL khi chưa có ô Họ tên
+                    dao.register_patient_account(username, username, password)
             except SQLAlchemyError:
                 db.session.rollback()
                 err_msg = "Chưa thể đăng ký tài khoản. Vui lòng kiểm tra tên tài khoản hoặc thử lại."
@@ -141,7 +140,6 @@ def register_my_user():
         "Authentication/register.html",
         err_msg=err_msg,
         csrf_token=csrf_token,
-        fullname=fullname,
         username=username,
     )
 
