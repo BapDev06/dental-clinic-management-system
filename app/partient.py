@@ -4,13 +4,14 @@ from flask import render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user, logout_user
 from app import app, dao
 from app.services import partient_appointment as appointment_service
+from flask import abort, render_template, request, redirect, url_for, flash
 
 # Đổi thành "/login" nếu màn hình đăng nhập trong app/index.py không nằm ở "/"
 LOGIN_URL = "/"
 
 
 def _redirect_if_not_patient(user):
-    """Chỉ cho phép vai trò bệnh nhân truy cập /patient/*; sai vai trò sẽ đăng xuất và về đăng nhập."""
+    """Chỉ cho phép vai trò bệnh nhân truy cập /patient/*; sai vai trò trả về 403 Forbidden."""
     role = getattr(user, "role", None)
     keys = {
         str(v).strip().lower().replace("_", "-")
@@ -20,9 +21,7 @@ def _redirect_if_not_patient(user):
     if keys & {"benh-nhan", "patient"}:
         return None
 
-    logout_user()
-    flash("Vui lòng đăng nhập bằng tài khoản bệnh nhân để truy cập trang này.", "warning")
-    return redirect(LOGIN_URL)
+    abort(403)
 
 
 @app.route("/patient/book-appointment", methods=["get", "post"])

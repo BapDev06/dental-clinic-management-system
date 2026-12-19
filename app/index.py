@@ -7,6 +7,7 @@ from functools import wraps
 from hmac import compare_digest
 from itertools import zip_longest
 from secrets import token_urlsafe
+from .services.clinic import clinic_date
 
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
@@ -15,9 +16,9 @@ from sqlalchemy.exc import SQLAlchemyError
 # Thanh Tuấn - 2 dòng
 from app import app
 from . import dao, db, login
+from . import partient
 from .services import prescription as prescription_service
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
-from . import partient
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
 login.login_view = "login_my_user"
@@ -557,37 +558,37 @@ def manager_revenue():
     if so_hoa_don > 0:
         trung_binh_hoa_don = tong_doanh_thu / so_hoa_don
 
-        # Mỗi phần tử gồm ngày và số liệu của ngày đó.
-        # Ví dụ: (ngày 01/11, {"doanh_thu": 300000, "so_hoa_don": 1})
-        ds_ngay = list(theo_ngay.items())
+    # Mỗi phần tử gồm ngày và số liệu của ngày đó.
+    # Ví dụ: (ngày 01/11, {"doanh_thu": 300000, "so_hoa_don": 1})
+    ds_ngay = list(theo_ngay.items())
 
-        # Biểu đồ dùng đơn vị triệu đồng giống MockFlow.
-        nhan_ngay = []
-        doanh_thu_trieu = []
+    # Biểu đồ dùng đơn vị triệu đồng giống MockFlow.
+    nhan_ngay = []
+    doanh_thu_trieu = []
 
-        # Khung tổng kết vẫn dùng đơn vị đồng.
-        tien_tung_ngay = []
+    # Khung tổng kết vẫn dùng đơn vị đồng.
+    tien_tung_ngay = []
 
-        for ngay, dong in ds_ngay:
-            tien = dong["doanh_thu"]
-            nhan_ngay.append(ngay.day)
-            doanh_thu_trieu.append(float(tien / 1000000))
-            tien_tung_ngay.append(tien)
+    for ngay, dong in ds_ngay:
+        tien = dong["doanh_thu"]
+        nhan_ngay.append(ngay.day)
+        doanh_thu_trieu.append(float(tien / 1000000))
+        tien_tung_ngay.append(tien)
 
-        cao_nhat = max(tien_tung_ngay)
-        thap_nhat = min(tien_tung_ngay)
-        trung_binh_ngay = tong_doanh_thu / so_ngay
+    cao_nhat = max(tien_tung_ngay)
+    thap_nhat = min(tien_tung_ngay)
+    trung_binh_ngay = tong_doanh_thu / so_ngay
 
-        # Bảng chi tiết hiển thị 8 ngày mỗi trang.
-        moi_trang = 8
-        tong_trang = (so_ngay + moi_trang - 1) // moi_trang
+    # Bảng chi tiết hiển thị 8 ngày mỗi trang.
+    moi_trang = 8
+    tong_trang = (so_ngay + moi_trang - 1) // moi_trang
 
-        trang = request.args.get("trang", 1, type=int)
-        trang = max(1, min(trang, tong_trang))
+    trang = request.args.get("trang", 1, type=int)
+    trang = max(1, min(trang, tong_trang))
 
-        bat_dau = (trang - 1) * moi_trang
-        ket_thuc = min(bat_dau + moi_trang, so_ngay)
-        chi_tiet_trang = ds_ngay[bat_dau:ket_thuc]
+    bat_dau = (trang - 1) * moi_trang
+    ket_thuc = min(bat_dau + moi_trang, so_ngay)
+    chi_tiet_trang = ds_ngay[bat_dau:ket_thuc]
 
     return render_template(
         "manager/revenue.html",
@@ -658,6 +659,7 @@ def cashier_appointments():
     return render_template(
         "cashier/appointments.html",
         ds_lich=dao.load_reception_appointments(),
+        hom_nay=clinic_date(),
         csrf_token=csrf_token,
         staff_logout_token=get_form_token("staff_logout_token"),
         nav_items=cashier_nav("lich_hen")

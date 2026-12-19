@@ -61,10 +61,21 @@
                         {% endfor %}
                     </td>
 
-                    <td>{{ ten_trang_thai.get(lich.status, lich.status) }}</td>
+                    {% set qua_han = lich.date < hom_nay
+                 and lich.status in ("CHO_XAC_NHAN", "DA_XAC_NHAN") %}
 
                     <td>
-                        {% if lich.status in ("CHO_XAC_NHAN", "DA_XAC_NHAN") %}
+                        {% if qua_han %}
+                            <span class="text-danger fw-semibold">Quá hạn</span>
+                        {% else %}
+                            {{ ten_trang_thai.get(lich.status, lich.status) }}
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% set duoc_duyet = lich.status == "CHO_XAC_NHAN" and lich.date >= hom_nay %}
+                        {% set duoc_tiep_nhan = lich.status == "DA_XAC_NHAN" and lich.date == hom_nay %}
+                        {% if duoc_duyet or duoc_tiep_nhan %}
                             <form method="post"
                                   action="{{ url_for('cashier_appointments') }}">
                                 <input type="hidden" name="csrf_token"
