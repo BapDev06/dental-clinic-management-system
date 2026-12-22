@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, OperationalError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -372,7 +373,7 @@ def load_prescription(treatment_id, *, for_update=False):
 def load_prescription_details(prescription_id):
     return db.session.execute(
         db.select(
-            #NN - HIEN DON VI THUOC
+            # NN - HIEN DON VI THUOC
             Medication.unit.label("unit"),
             Medication.name.label("name"), PrescriptionDetail.medication_id.label("code"),
             PrescriptionDetail.dose, PrescriptionDetail.dose_unit, PrescriptionDetail.days,
@@ -696,16 +697,79 @@ def load_revenue_invoices(tu_ngay, den_ngay, ma_bac_si):
 
     return query.order_by(Invoice.paid_at).all()
 
+# NN - Lấy danh sách bệnh nhân đặt lịch tại quầy
+def load_reception_patients():
+    return Patient.query.order_by(
+        Patient.name, Patient.id
+    ).all()
 
-# tiep nhan, quan li lich cua thu ngan
-def load_reception_appointments():
-    # Lấy lịch khám, đưa ngày gần đây lên trước.
-    # Các lịch cùng ngày được xếp từ giờ sớm đến giờ muộn.
-    return (
-        Appointment.query
-        .order_by(Appointment.date.desc(), Appointment.time, Appointment.id)
-        .all()
+# NN - Tìm kiếm, lọc và phân trang lịch hẹn
+def load_reception_appointments(kw="", ngay_kham=None,
+                                trang_thai="", page=1):
+    query = Appointment.query.join(Patient)
+
+    hom_nay = clinic.clinic_date()
+
+    # Tìm theo mã lịch hoặc tên bệnh nhân
+    if kw:
+        query = query.filter(
+            or_(
+                Appointment.id.contains(kw, autoescape=True),
+                Patient.name.contains(kw, autoescape=True)
+            )
+        )
+
+    # Lọc theo ngày khám
+    if ngay_kham:
+        query = query.filter(
+            Appointment.date == ngay_kham
+        )
+
+    # Lọc trạng thái quá hạn
+    if trang_thai == "QUA_HAN":
+        query = query.filter(
+            Appointment.date < hom_nay,
+            Appointment.status.in_([
+                "CHO_XAC_NHAN", "DA_XAC_NHAN"
+            ])
+        )
+
+    # Lọc các lịch chưa quá hạn
+    elif trang_thai in ("CHO_XAC_NHAN", "DA_XAC_NHAN"):
+        query = query.filter(
+            Appointment.status == trang_thai,
+            Appointment.date >= hom_nay
+        )
+
+    # Lọc các trạng thái còn lại
+    elif trang_thai:
+        query = query.filter(
+            Appointment.status == trang_thai
+        )
+
+    # Sắp xếp danh sách
+    query = query.order_by(
+        Appointment.date.desc(),
+        Appointment.time,
+        Appointment.id
     )
+
+    # Mỗi trang lấy tối đa 10 lịch
+    phan_trang = query.paginate(
+        page=page,
+        per_page=10,
+        error_out=False
+    )
+
+    # Nếu trang hiện tại không còn dữ liệu, về trang cuối
+    if page > max(1, phan_trang.pages):
+        phan_trang = query.paginate(
+            page=max(1, phan_trang.pages),
+            per_page=10,
+            error_out=False
+        )
+
+    return phan_trang
 
 
 def update_reception_status(ma_lich, thao_tac, ma_thu_ngan):

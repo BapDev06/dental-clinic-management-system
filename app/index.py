@@ -7,7 +7,6 @@ from functools import wraps
 from hmac import compare_digest
 from itertools import zip_longest
 from secrets import token_urlsafe
-from .services.clinic import clinic_date
 
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
@@ -16,8 +15,13 @@ from sqlalchemy.exc import SQLAlchemyError
 # Thanh Tuấn - 2 dòng
 from app import app
 from . import dao, db, login
+
+# NN - bo sung
 from . import partient
+
+from .services import partient_appointment as appointment_service
 from .services import prescription as prescription_service
+from .services.clinic import clinic_date
 from .services.treatment import CONSULTATION_SERVICE_ID, TreatmentFormError, complete_treatment
 
 # Flask-Login gọi hàm này để nạp lại tài khoản từ phiên đăng nhập.
@@ -652,13 +656,28 @@ def manager_revenue():
 @app.route("/cashier/appointments", methods=["GET", "POST"])
 @login_required
 def cashier_appointments():
-    # Kiểm tra quyền kể cả khi người dùng tự gõ URL.
+    # Kiểm tra quyền thu ngân
     if current_user.role != "thu-ngan" or not current_user.employee_id:
         abort(403)
 
     csrf_token = get_form_token("reception_csrf_token")
 
-    # POST: thu ngân vừa bấm Duyệt lịch hoặc Tiếp nhận.
+    # NN - Nhận thông tin tìm kiếm từ URL
+    kw = request.args.get("kw", "").strip()
+    ngay = request.args.get("ngay", "")
+    trang_thai = request.args.get("trang_thai", "")
+    page = max(1, request.args.get("page", 1, type=int))
+
+    # Chuyển chuỗi ngày thành kiểu date
+    ngay_kham = None
+
+    if ngay:
+        try:
+            ngay_kham = date.fromisoformat(ngay)
+        except ValueError:
+            ngay = ""
+
+    # Xử lý duyệt lịch và tiếp nhận
     if request.method == "POST":
         validate_form_token(csrf_token)
 
@@ -684,14 +703,115 @@ def cashier_appointments():
             current_app.logger.exception("Lỗi cập nhật lịch hẹn")
             flash("Chưa cập nhật được lịch hẹn. Vui lòng thử lại.")
 
-        # Tải lại danh sách sau khi xử lý để hiện trạng thái mới.
-        return redirect(url_for("cashier_appointments"))
+        # Giữ lại thông tin tìm kiếm sau khi thao tác
+        return redirect(url_for(
+            "cashier_appointments",
+            kw=kw,
+            ngay=ngay,
+            trang_thai=trang_thai,
+            page=page
+        ))
 
-    # GET: thu ngân mở trang để xem danh sách.
+    # Lấy danh sách từ DAO
+    phan_trang = dao.load_reception_appointments(
+        kw=kw,
+        ngay_kham=ngay_kham,
+        trang_thai=trang_thai,
+        page=page
+    )
+
     return render_template(
         "cashier/appointments.html",
-        ds_lich=dao.load_reception_appointments(),
+        ds_lich=phan_trang.items,
+        phan_trang=phan_trang,
+        kw=kw,
+        ngay=ngay,
+        trang_thai=trang_thai,
         hom_nay=clinic_date(),
+        csrf_token=csrf_token,
+        staff_logout_token=get_form_token("staff_logout_token"),
+        nav_items=cashier_nav("lich_hen")
+    )
+
+
+# NN - Thu ngân đặt lịch tại quầy
+@app.route("/cashier/book-appointment", methods=["GET", "POST"])
+@login_required
+def cashier_book_appointment():
+    # Chỉ tài khoản thu ngân được truy cập
+    if current_user.role != "thu-ngan" or not current_user.employee_id:
+        abort(403)
+
+    csrf_token = get_form_token("counter_booking_token")
+    err_msg = None
+
+    if request.method == "POST":
+        validate_form_token(csrf_token)
+
+        # Lấy thông tin từ form
+        ma_bn = request.form.get("ma_bn", "")
+        fullname = request.form.get("fullname", "").strip()
+        phone = request.form.get("phone", "").strip()
+
+        service_ids = request.form.getlist("service_ids")
+        doctor_id = request.form.get("doctor_id", "")
+        appointment_date = request.form.get("appointment_date", "")
+        time_slot = request.form.get("time_slot", "")
+
+        # Nếu là bệnh nhân mới thì phải nhập họ tên và SĐT
+        if not ma_bn and (
+                not fullname or not phone
+                or len(fullname) > 100 or len(phone) > 15
+        ):
+            err_msg = "Thông tin bệnh nhân mới không hợp lệ."
+
+        elif not service_ids or not doctor_id \
+                or not appointment_date or not time_slot:
+
+            err_msg = "Vui lòng chọn đầy đủ thông tin lịch khám."
+
+        elif len(dao.load_clinic_services(service_ids)) != len(set(service_ids)):
+            err_msg = "Dịch vụ được chọn không hợp lệ."
+
+        else:
+            # Sử dụng lại hàm đặt lịch của nhóm
+            success, message = appointment_service.create_appointment(
+                account=None,
+                fullname=fullname,
+                phone=phone,
+                address="",
+                email="",
+                dob=None,
+                gender=None,
+                service_ids=service_ids,
+                doctor_id=doctor_id,
+                appointment_date=appointment_date,
+                time_slot=time_slot,
+
+                # Chỉ lưu thông tin đối với bệnh nhân mới
+                save_info=not ma_bn,
+
+                cashier_id=current_user.employee_id,
+                counter_patient_id=ma_bn
+            )
+
+            if success:
+                flash(message)
+
+                return redirect(url_for(
+                    "cashier_appointments"
+                ))
+
+            err_msg = message
+
+    return render_template(
+        "cashier/book_appointment.html",
+        patients=dao.load_reception_patients(),
+        services=dao.load_clinic_services(),
+        doctors=dao.load_doctors_with_name(),
+        time_slots=appointment_service.ALL_TIME_SLOTS,
+        hom_nay=clinic_date(),
+        err_msg=err_msg,
         csrf_token=csrf_token,
         staff_logout_token=get_form_token("staff_logout_token"),
         nav_items=cashier_nav("lich_hen")

@@ -31,6 +31,13 @@
         </div>
     </form>
 
+    {% if so_hoa_don == 0 %}
+        <div class="alert alert-info">
+            Chưa có hóa đơn đã thanh toán trong tháng
+            với bộ lọc này.
+        </div>
+    {% endif %}
+
     <!-- Phần 2: bốn chỉ số giống phần Thống kê tổng quan trong MockFlow. -->
     <h2 class="h5">Thống kê tổng quan</h2>
     <div class="row g-2 mb-4">
@@ -60,7 +67,7 @@
         </div>
     </div>
 
-    <h2 class="h5 mt-4">Xu hướng doanh thu theo ngày (triệu đồng)</h2>
+    <h2 class="h5 mt-4">Doanh thu theo ngày (triệu đồng)</h2>
 
     <div class="row g-3 mb-4">
         <!-- Bên trái: biểu đồ chiếm 8/12 chiều rộng trên màn hình lớn. -->
@@ -165,24 +172,49 @@
         const khungVe = document.getElementById("bieuDoDoanhThu");
 
         new Chart(khungVe, {
-            type: "line",
+            type: "bar", // Vẽ biểu đồ cột
             data: {
                 labels: nhanNgay,
                 datasets: [{
                     label: "Doanh thu (triệu đồng)",
                     data: doanhThu,
-                    borderColor: "#1f2937",
-                    backgroundColor: "rgba(31, 41, 55, 0.12)",
-                    fill: true,
-                    pointRadius: 2,
-                    tension: 0
+                    // Màu của các cột doanh thu
+                    backgroundColor: "#34475e",
+
+                    // Màu khi đưa chuột vào cột
+                    hoverBackgroundColor: "#172639",
+
+                    // Bo góc nhẹ ở đầu cột
+                    borderRadius: 3,
+
+                    // Giới hạn chiều rộng của mỗi cột
+                    maxBarThickness: 24
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {display: false}
+                    // Ẩn chú thích vì biểu đồ chỉ có một loại dữ liệu
+                    legend: {
+                        display: false
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            // Hiển thị ngày đang xem
+                            title: function (items) {
+                                return "Ngày " + items[0].label;
+                            },
+
+                            // Đổi đơn vị triệu đồng về đồng
+                            label: function (item) {
+                                let tien = Math.round(item.parsed.y * 1000000);
+
+                                return tien.toLocaleString("vi-VN") + " đ";
+                            }
+                        }
+                    }
                 },
                 scales: {
                     x: {

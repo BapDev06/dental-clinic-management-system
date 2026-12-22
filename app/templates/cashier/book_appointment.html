@@ -1,0 +1,205 @@
+{% extends "layout/clinic.html" %}
+
+{% block title %}
+    Đặt lịch tại quầy · Nha Khoa TNT
+{% endblock %}
+
+{% block content %}
+
+    <p class="text-secondary mb-1">Thu ngân</p>
+
+    <h1 class="h3 mb-4">Đặt lịch tại quầy</h1>
+
+    {% if err_msg %}
+        <div class="alert alert-danger">
+            {{ err_msg }}
+        </div>
+    {% endif %}
+
+    <form method="post"
+          action="{{ url_for('cashier_book_appointment') }}"
+          class="card card-body">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token }}">
+
+        <h2 class="h5">Thông tin bệnh nhân</h2>
+
+        <!-- Chọn bệnh nhân cũ hoặc mới -->
+        <div class="mb-3">
+            <label class="form-label">Bệnh nhân</label>
+
+            <select name="ma_bn" class="form-select">
+
+                <option value="">
+                    Bệnh nhân mới
+                </option>
+
+                {% for bn in patients %}
+
+                    <option value="{{ bn.id }}"
+                        {% if request.form.get('ma_bn') == bn.id %}
+                            selected
+                        {% endif %}>
+
+                        {{ bn.id }} - {{ bn.name }}
+                        {% if bn.phone %} - {{ bn.phone }}{% endif %}
+
+                    </option>
+
+                {% endfor %}
+
+            </select>
+        </div>
+
+        <p class="text-secondary small">
+            Chỉ nhập họ tên và số điện thoại nếu là bệnh nhân mới.
+        </p>
+
+        <div class="row mb-4">
+
+            <div class="col-md-6">
+                <label class="form-label">Họ và tên</label>
+
+                <input type="text"
+                       name="fullname"
+                       maxlength="100"
+                       class="form-control"
+                       value="{{ request.form.get('fullname', '') }}">
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Số điện thoại</label>
+
+                <input type="tel"
+                       name="phone"
+                       maxlength="15"
+                       class="form-control"
+                       value="{{ request.form.get('phone', '') }}">
+            </div>
+
+        </div>
+
+        <hr>
+
+        <h2 class="h5 mb-3">Thông tin lịch khám</h2>
+
+        <div class="row g-3 mb-4">
+
+            <!-- Chọn bác sĩ -->
+            <div class="col-md-4">
+
+                <label class="form-label">Bác sĩ</label>
+
+                <select name="doctor_id"
+                        class="form-select" required>
+
+                    <option value="">Chọn bác sĩ</option>
+
+                    {% for bs in doctors %}
+
+                        <option value="{{ bs.id }}"
+                            {% if request.form.get('doctor_id') == bs.id %}
+                                selected
+                            {% endif %}>
+
+                            {{ bs.name }}
+
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- Chọn ngày khám -->
+            <div class="col-md-4">
+
+                <label class="form-label">Ngày khám</label>
+
+                <input type="date"
+                       name="appointment_date"
+                       class="form-control"
+                       min="{{ hom_nay }}"
+                       value="{{ request.form.get('appointment_date', hom_nay|string) }}"
+                       required>
+
+            </div>
+
+            <!-- Chọn giờ khám -->
+            <div class="col-md-4">
+
+                <label class="form-label">Giờ khám</label>
+
+                <select name="time_slot"
+                        class="form-select" required>
+
+                    <option value="">Chọn giờ khám</option>
+
+                    {% for gio in time_slots %}
+
+                        <option value="{{ gio }}"
+                            {% if request.form.get('time_slot') == gio %}
+                                selected
+                            {% endif %}>
+
+                            {{ gio }}
+
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <!-- Danh sách dịch vụ -->
+        <h2 class="h5 mb-3">Dịch vụ</h2>
+
+        {% for dv in services %}
+
+            <div class="form-check mb-2">
+
+                <input type="checkbox"
+                       class="form-check-input"
+                       name="service_ids"
+                       value="{{ dv.id }}"
+                       id="dv-{{ dv.id }}"
+                       {% if dv.id in request.form.getlist('service_ids') %}
+                           checked
+                       {% endif %}>
+
+                <label class="form-check-label"
+                       for="dv-{{ dv.id }}">
+
+                    {{ dv.name }} -
+                    {{ "{:,.0f}".format(dv.price).replace(",", ".") }} đ
+
+                </label>
+
+            </div>
+
+        {% endfor %}
+
+        <hr>
+
+        <div class="d-flex justify-content-end gap-2">
+
+            <a href="{{ url_for('cashier_appointments') }}"
+               class="btn btn-outline-secondary">
+                Quay lại
+            </a>
+
+            <button type="submit" class="btn btn-dark">
+                Xác nhận đặt lịch
+            </button>
+
+        </div>
+
+    </form>
+
+{% endblock %}

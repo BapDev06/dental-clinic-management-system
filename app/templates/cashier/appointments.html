@@ -20,7 +20,94 @@
     "DA_HUY": "Đã hủy"
 } %}
 
-    <h2 class="h5">Danh sách lịch hẹn</h2>
+    <!-- NN - Tìm kiếm và lọc lịch hẹn -->
+    <form method="get"
+          action="{{ url_for('cashier_appointments') }}"
+          class="card card-body mb-4">
+
+        <div class="row g-3 align-items-end">
+
+            <!-- Tìm kiếm mã lịch hoặc họ tên -->
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">
+                    Tìm kiếm
+                </label>
+
+                <input type="text"
+                       name="kw"
+                       class="form-control"
+                       placeholder="Nhập mã lịch hoặc họ tên"
+                       value="{{ kw }}">
+            </div>
+
+            <!-- Lọc ngày khám -->
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">
+                    Ngày khám
+                </label>
+
+                <input type="date"
+                       name="ngay"
+                       class="form-control"
+                       value="{{ ngay }}">
+            </div>
+
+            <!-- Lọc trạng thái -->
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">
+                    Trạng thái
+                </label>
+
+                <select name="trang_thai" class="form-select">
+
+                    <option value="">Tất cả trạng thái</option>
+
+                    {% for ma, ten in ten_trang_thai.items() %}
+                        <option value="{{ ma }}"
+                                {% if trang_thai == ma %}selected{% endif %}>
+                            {{ ten }}
+                        </option>
+                    {% endfor %}
+
+                    <option value="QUA_HAN"
+                            {% if trang_thai == "QUA_HAN" %}selected{% endif %}>
+                        Quá hạn
+                    </option>
+
+                </select>
+            </div>
+
+            <!-- Nút tìm kiếm và đặt lại -->
+            <div class="col-md-2">
+                <div class="d-flex gap-2">
+
+                    <button type="submit" class="btn btn-dark">
+                        Tìm
+                    </button>
+
+                    <a href="{{ url_for('cashier_appointments') }}"
+                       class="btn btn-outline-secondary">
+                        Đặt lại
+                    </a>
+
+                </div>
+            </div>
+
+        </div>
+    </form>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+
+        <h2 class="h5 mb-0">Danh sách lịch hẹn</h2>
+
+        <a href="{{ url_for('cashier_book_appointment') }}"
+           class="btn btn-dark">
+
+            + Đặt lịch tại quầy
+
+        </a>
+
+    </div>
 
     <div class="table-responsive">
         <table class="table table-bordered align-middle">
@@ -77,7 +164,13 @@
                         {% set duoc_tiep_nhan = lich.status == "DA_XAC_NHAN" and lich.date == hom_nay %}
                         {% if duoc_duyet or duoc_tiep_nhan %}
                             <form method="post"
-                                  action="{{ url_for('cashier_appointments') }}">
+                                  action="{{ url_for(
+                                      'cashier_appointments',
+                                      kw=kw,
+                                      ngay=ngay,
+                                      trang_thai=trang_thai,
+                                      page=phan_trang.page
+                                  ) }}">
                                 <input type="hidden" name="csrf_token"
                                        value="{{ csrf_token }}">
                                 <input type="hidden" name="ma_lich"
@@ -110,5 +203,85 @@
             {% endfor %}
             </tbody>
         </table>
+    </div>
+    <!-- NN - Phân trang danh sách lịch hẹn -->
+
+    <div class="d-flex justify-content-between align-items-center mt-3">
+
+        <!-- Thống kê số lịch hiển thị -->
+        <p class="text-secondary mb-0">
+            Hiển thị
+            {{ phan_trang.first }} - {{ phan_trang.last }}
+            trong {{ phan_trang.total }} lịch hẹn
+        </p>
+
+        {% if phan_trang.pages > 1 %}
+
+            <nav aria-label="Phân trang lịch hẹn">
+                <ul class="pagination mb-0">
+
+                    <!-- Trang trước -->
+                    {% if phan_trang.has_prev %}
+                        <li class="page-item">
+                            <a class="page-link text-dark"
+                               href="{{ url_for(
+                               'cashier_appointments',
+                               page=phan_trang.prev_num,
+                               kw=kw,
+                               ngay=ngay,
+                               trang_thai=trang_thai
+                           ) }}">
+                                &laquo;
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    <!-- Danh sách số trang -->
+                    {% for p in range(1, phan_trang.pages + 1) %}
+                        <li class="page-item">
+
+                            <a class="page-link
+                           {% if p == phan_trang.page %}
+                               bg-dark text-white border-dark
+                           {% else %}
+                               text-dark
+                           {% endif %}"
+
+                               href="{{ url_for(
+                               'cashier_appointments',
+                               page=p,
+                               kw=kw,
+                               ngay=ngay,
+                               trang_thai=trang_thai
+                           ) }}">
+
+                                {{ p }}
+
+                            </a>
+
+                        </li>
+                    {% endfor %}
+
+                    <!-- Trang tiếp theo -->
+                    {% if phan_trang.has_next %}
+                        <li class="page-item">
+                            <a class="page-link text-dark"
+                               href="{{ url_for(
+                               'cashier_appointments',
+                               page=phan_trang.next_num,
+                               kw=kw,
+                               ngay=ngay,
+                               trang_thai=trang_thai
+                           ) }}">
+                                &raquo;
+                            </a>
+                        </li>
+                    {% endif %}
+
+                </ul>
+            </nav>
+
+        {% endif %}
+
     </div>
 {% endblock %}

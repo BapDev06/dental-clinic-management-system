@@ -1,7 +1,9 @@
-#ThanhTuan
-from datetime import datetime, time as dt_time
+# ThanhTuan
+from datetime import datetime, time as dt_time, timezone, timedelta
+
 from sqlalchemy import Time
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+
 from app import db, dao
 from app.models.appointments import (
     Appointment,
@@ -137,8 +139,11 @@ def _lock_doctor_and_day_slots(doctor_id, target_date):
     return doctor, len(times), booked_slots
 
 
-def create_appointment(account, fullname, phone, address, email, dob, gender,
-                       service_ids, doctor_id, appointment_date, time_slot, save_info=False):
+def create_appointment(account, fullname, phone, address,
+                       email, dob, gender, service_ids,
+                       doctor_id, appointment_date, time_slot,
+                       save_info=False, cashier_id=None,
+                       counter_patient_id=None):
     # Kiểm tra độ dài trước khi ghi để MySQL không cắt mất thông tin liên hệ.
     if save_info and len(email) > Patient.email.type.length:
         return False, f"Email không được vượt quá {Patient.email.type.length} ký tự."
@@ -155,7 +160,9 @@ def create_appointment(account, fullname, phone, address, email, dob, gender,
     if time_slot not in ALL_TIME_SLOTS:
         return False, "Khung giờ khám không hợp lệ!"
 
-    now = datetime.now()
+    now = datetime.now(
+        timezone(timedelta(hours=7))
+    ).replace(tzinfo=None)
     chosen_dt = datetime.strptime(f"{appointment_date} {time_slot}", "%Y-%m-%d %H:%M")
 
     if target_date < now.date():
@@ -170,16 +177,28 @@ def create_appointment(account, fullname, phone, address, email, dob, gender,
 
     for attempt in range(3):
         try:
-            patient = dao.get_patient_by_account(account)
+            # NN - Phân biệt đặt tại quầy và đặt trực tuyến
+            if cashier_id:
+                patient = (
+                    db.session.get(Patient, counter_patient_id)
+                    if counter_patient_id else None
+                )
+
+                if counter_patient_id and not patient:
+                    db.session.rollback()
+                    return False, "Không tìm thấy bệnh nhân."
+
+            else:
+                patient = dao.get_patient_by_account(account)
             if not patient:
                 next_bn = _get_next_seq_number(Patient, "BN")
                 patient_id = f"BN{next_bn:02d}"
                 patient = Patient(id=patient_id, name=fullname)
-                if hasattr(patient, "account_id"):
+                if not cashier_id and hasattr(patient, "account_id"):
                     patient.account_id = account.id
                 db.session.add(patient)
                 db.session.flush()
-                if hasattr(account, "patient_id"):
+                if not cashier_id and hasattr(account, "patient_id"):
                     account.patient_id = patient_id
             else:
                 db.session.execute(
@@ -250,7 +269,12 @@ def create_appointment(account, fullname, phone, address, email, dob, gender,
                 patient_id=patient.id,
                 date=target_date,
                 time=db_time,
-                status="CHO_XAC_NHAN",
+
+                # Đặt tại quầy được xác nhận ngay
+                status="DA_XAC_NHAN" if cashier_id else "CHO_XAC_NHAN",
+
+                # Ghi nhận nhân viên đặt lịch
+                cashier_id=cashier_id,
             )
             db.session.add(new_app)
             db.session.flush()

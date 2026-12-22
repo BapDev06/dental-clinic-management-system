@@ -151,7 +151,8 @@ INSERT INTO lich_kham_dich_vu (maLK, maDV) VALUES
     ('LK127', 'DV05'),
     ('LK128', 'DV01'),
     ('LK129', 'DV02'),
-    ('LK130', 'DV01');
+    ('LK130', 'DV01'),
+	('LK130', 'DV06');
 
 INSERT INTO lich_kham_bac_si (maLK, maBS) VALUES
     ('LK101', 'BS01'),
@@ -250,7 +251,8 @@ INSERT INTO chi_tiet_dieu_tri (maPhieuDT, maDV, soLuong, donGiaApDung) VALUES
     ('DT18', 'DV01', 1, 100000),
     ('DT18', 'DV04', 1, 500000),
     ('DT19', 'DV02', 1, 300000),
-    ('DT20', 'DV01', 1, 100000);
+    ('DT20', 'DV01', 1, 100000),
+	('DT20', 'DV06', 2, 300000);
 
 INSERT INTO phieu_ke_thuoc (maPhieuKT, ngayKe, loiDan, maPhieuDT, maBS) VALUES
     ('KT01', '2026-11-25', 'Uống sau khi ăn', 'DT01', 'BS01'),
