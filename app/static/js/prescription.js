@@ -69,10 +69,27 @@ function validateMedicationRows() {
     return true;
 }
 
+// Dòng có ít nhất một ô đã nhập được xem là bác sĩ đang kê thuốc.
+function hasEnteredMedication() {
+    return Array.from(prescriptionRows.querySelectorAll("[data-medication-row]")).some((row) =>
+        Array.from(row.elements).some((field) => field.name && field.value.trim())
+    );
+}
+
 // Kiểm tra theo thứ tự từng dòng, kể cả khi dòng trùng còn thiếu liều dùng.
 const prescriptionForm = prescriptionRows.closest("form");
 prescriptionForm.noValidate = true;
 prescriptionForm.addEventListener("submit", (event) => {
+    if (!hasEnteredMedication()) {
+        event.preventDefault();
+        const firstMedication = prescriptionRows.querySelector('select[name="medication_id"]');
+        if (firstMedication) {
+            showFieldError(firstMedication, "Đơn chưa có thuốc. Nếu không cần kê thuốc, chọn Không kê thuốc.");
+        } else {
+            window.alert("Đơn chưa có thuốc. Nếu không cần kê thuốc, chọn Không kê thuốc.");
+        }
+        return;
+    }
     if (!validateMedicationRows()) event.preventDefault();
 });
 
@@ -144,9 +161,10 @@ document.querySelector("[data-medication-search]").addEventListener("input", (ev
     noMedications.hidden = visible > 0;
 });
 
-// Hủy chỉ quay lại phiếu điều trị sau khi bác sĩ xác nhận.
-document.querySelector("[data-cancel-prescription]").addEventListener("click", (event) => {
-    if (!window.confirm("Bạn có muốn hủy phiếu kê thuốc đang nhập không?")) {
+// Không kê thuốc chỉ hỏi lại khi bác sĩ đã nhập thuốc, tránh mất dữ liệu đang nhập.
+document.querySelector("[data-skip-prescription]").addEventListener("click", (event) => {
+    if (hasEnteredMedication()
+        && !window.confirm("Bạn đã nhập thuốc. Bỏ các thuốc đang nhập và không kê thuốc cho lần khám này?")) {
         event.preventDefault();
     }
 });

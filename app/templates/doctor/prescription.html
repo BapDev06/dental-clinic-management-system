@@ -126,6 +126,7 @@
 {% if error %}
 <div class="alert alert-danger" role="alert">{{ error }}</div>
 {% endif %}
+<p class="text-muted small mt-3 mb-0">Nếu lần khám không cần cấp thuốc, chọn “Không kê thuốc” để quay về danh sách khám.</p>
 <form method="post" action="{{ url_for('save_prescription', appointment_id=appointment.code) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <section aria-labelledby="medications-form-title">
@@ -155,8 +156,8 @@
     <div class="rx-actions">
         <button type="submit" class="btn rx-primary"><span aria-hidden="true">✓</span> Lưu phiếu kê thuốc</button>
         <button type="button" class="btn rx-secondary" data-add-medication>Thêm dòng thuốc</button>
-        <a class="btn rx-text-button" data-cancel-prescription
-           href="{{ url_for('treatment', appointment_id=appointment.code) }}">Hủy</a>
+        <a class="btn rx-text-button" data-skip-prescription
+           href="{{ url_for('appointments') }}">Không kê thuốc</a>
     </div>
 </form>
 

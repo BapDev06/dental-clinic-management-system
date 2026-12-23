@@ -62,7 +62,7 @@ def save_prescription(doctor_id, appointment_id, rows, instructions):
     # 2. Bỏ dòng hoàn toàn trống và đọc danh mục mới nhất theo các mã đã gửi.
     rows = [row for row in rows if any(row.values())]
     if not rows:
-        raise PrescriptionFormError("Vui lòng thêm ít nhất một thuốc vào đơn.")
+        raise PrescriptionFormError("Đơn chưa có thuốc. Nếu không cần kê thuốc, chọn Không kê thuốc.")
     if len(instructions.encode("utf-8")) > 65_535:
         raise PrescriptionFormError("Lời dặn vượt quá độ dài cho phép.")
     medication_ids = {row["medication_id"] for row in rows if row["medication_id"]}

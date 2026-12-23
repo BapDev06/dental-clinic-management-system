@@ -281,10 +281,13 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
     service_details = []
     services = []
     consultation_service = None
+    has_prescription = False
     if saved_treatment is not None:
         if saved_treatment.doctor_id != doctor_id:
             abort(404, description="Không tìm thấy phiếu điều trị.")
         service_details = dao.load_treatment_details(saved_treatment.id)
+        # Ca chưa có đơn thuốc được chọn kê thuốc hoặc kết thúc mà không kê.
+        has_prescription = dao.load_prescription(saved_treatment.id) is not None
     elif appointment["status"] == "DA_KHAM":
         abort(404, description="Không tìm thấy phiếu điều trị đã lưu.")
     else:
@@ -302,6 +305,7 @@ def render_treatment_page(appointment_id, *, form=None, error=None, status_code=
         csrf_token=doctor_csrf_token(),
         history=dao.load_patient_treatment_history(appointment["patient_id"], appointment["code"]),
         saved_treatment=saved_treatment,
+        has_prescription=has_prescription,
         service_details=service_details,
         consultation_service=consultation_service,
         services=services,
