@@ -115,17 +115,7 @@ CREATE TABLE lich_kham_bac_si (
     FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
 );
 
--- 10. Bảng Thông báo xác nhận
-CREATE TABLE thong_bao_xac_nhan (
-    maTB VARCHAR(20) PRIMARY KEY,
-    noiDung TEXT NOT NULL,
-    kenhGui VARCHAR(50),
-    ngayGui DATE,
-    maLK VARCHAR(20) NOT NULL UNIQUE,
-    FOREIGN KEY (maLK) REFERENCES lich_kham(maLK) ON DELETE CASCADE
-);
-
--- 11. Bảng Phiếu điều trị
+-- 10. Bảng Phiếu điều trị
 CREATE TABLE phieu_dieu_tri (
     maPhieuDT VARCHAR(20) PRIMARY KEY,
     chanDoan TEXT,
@@ -137,7 +127,7 @@ CREATE TABLE phieu_dieu_tri (
     FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
 );
 
--- 12. Bảng Chi tiết điều trị (Quan hệ N-N giữa Phiếu điều trị và Dịch vụ)
+-- 11. Bảng Chi tiết điều trị (Quan hệ N-N giữa Phiếu điều trị và Dịch vụ)
 CREATE TABLE chi_tiet_dieu_tri (
     maPhieuDT VARCHAR(20),
     maDV VARCHAR(20),
@@ -149,7 +139,7 @@ CREATE TABLE chi_tiet_dieu_tri (
     FOREIGN KEY (maDV) REFERENCES dich_vu(maDV)
 );
 
--- 13. Bảng Phiếu kê thuốc
+-- 12. Bảng Phiếu kê thuốc
 CREATE TABLE phieu_ke_thuoc (
     maPhieuKT VARCHAR(20) PRIMARY KEY,
     ngayKe DATE NOT NULL,
@@ -160,7 +150,7 @@ CREATE TABLE phieu_ke_thuoc (
     FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
 );
 
--- 14. Bảng Chi tiết kê thuốc (Quan hệ hợp thành từ Phiếu kê thuốc và Thuốc)
+-- 13. Bảng Chi tiết kê thuốc (Quan hệ hợp thành từ Phiếu kê thuốc và Thuốc)
 CREATE TABLE chi_tiet_ke_thuoc (
     maPhieuKT VARCHAR(20),
     maThuoc VARCHAR(20),
@@ -174,7 +164,7 @@ CREATE TABLE chi_tiet_ke_thuoc (
     FOREIGN KEY (maThuoc) REFERENCES thuoc(maThuoc)
 );
 
--- 15. Bảng Phiếu hóa đơn thanh toán
+-- 14. Bảng Phiếu hóa đơn thanh toán
 CREATE TABLE phieu_hoa_don_thanh_toan (
     maPhieuHDTT VARCHAR(20) PRIMARY KEY,
     ngayLap DATE NOT NULL,

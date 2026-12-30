@@ -187,23 +187,6 @@ INSERT INTO lich_kham_bac_si (maLK, maBS) VALUES
     ('LK129', 'BS03'),
     ('LK130', 'BS04');
 
-INSERT INTO thong_bao_xac_nhan (maTB, noiDung, kenhGui, ngayGui, maLK) VALUES
-    ('TB01', 'Lịch khám đã được xác nhận.', 'Email', '2026-11-24', 'LK102'),
-    ('TB02', 'Nha Khoa TNT xác nhận lịch LK117 lúc 08:00 ngày 01/11/2026.', 'SMS', '2026-10-31', 'LK117'),
-    ('TB03', 'Nha Khoa TNT xác nhận lịch LK118 lúc 09:00 ngày 02/11/2026.', 'Email', '2026-11-01', 'LK118'),
-    ('TB04', 'Nha Khoa TNT xác nhận lịch LK119 lúc 10:00 ngày 03/11/2026.', 'SMS', '2026-11-02', 'LK119'),
-    ('TB05', 'Nha Khoa TNT xác nhận lịch LK120 lúc 13:00 ngày 04/11/2026.', 'Email', '2026-11-03', 'LK120'),
-    ('TB06', 'Nha Khoa TNT xác nhận lịch LK121 lúc 14:00 ngày 06/11/2026.', 'SMS', '2026-11-05', 'LK121'),
-    ('TB07', 'Nha Khoa TNT xác nhận lịch LK122 lúc 15:00 ngày 07/11/2026.', 'Email', '2026-11-06', 'LK122'),
-    ('TB08', 'Nha Khoa TNT xác nhận lịch LK123 lúc 08:00 ngày 08/11/2026.', 'SMS', '2026-11-07', 'LK123'),
-    ('TB09', 'Nha Khoa TNT xác nhận lịch LK124 lúc 09:00 ngày 10/11/2026.', 'Email', '2026-11-09', 'LK124'),
-    ('TB10', 'Nha Khoa TNT xác nhận lịch LK125 lúc 10:00 ngày 11/11/2026.', 'SMS', '2026-11-10', 'LK125'),
-    ('TB11', 'Nha Khoa TNT xác nhận lịch LK126 lúc 13:00 ngày 13/11/2026.', 'Email', '2026-11-12', 'LK126'),
-    ('TB12', 'Nha Khoa TNT xác nhận lịch LK127 lúc 14:00 ngày 14/11/2026.', 'SMS', '2026-11-13', 'LK127'),
-    ('TB13', 'Nha Khoa TNT xác nhận lịch LK128 lúc 15:00 ngày 16/11/2026.', 'Email', '2026-11-15', 'LK128'),
-    ('TB14', 'Nha Khoa TNT xác nhận lịch LK129 lúc 08:00 ngày 17/11/2026.', 'SMS', '2026-11-16', 'LK129'),
-    ('TB15', 'Nha Khoa TNT xác nhận lịch LK130 lúc 09:00 ngày 19/11/2026.', 'Email', '2026-11-18', 'LK130');
-
 INSERT INTO phieu_dieu_tri (maPhieuDT, chanDoan, huongDieuTri, ghiChu, maLK, maBS) VALUES
     ('DT01', 'Sâu răng', 'Khám tổng quát và trám răng', 'Uống thuốc theo chỉ định', 'LK104', 'BS01'),
     ('DT02', 'Có cao răng', 'Cạo vôi răng & Đánh bóng', NULL, 'LK109', 'BS01'),
