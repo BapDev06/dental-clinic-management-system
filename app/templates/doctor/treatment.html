@@ -96,10 +96,17 @@
         {% endif %}
     </div>
 </section>
-{% if appointment.status == "DA_KHAM" %}
+{% if appointment.status == "DA_KHAM" and has_prescription %}
 <a class="btn btn-dark mt-3" href="{{ url_for('prescription', appointment_id=appointment.code) }}">
-    Mở phiếu kê thuốc
+    Xem phiếu kê thuốc
 </a>
+{% elif appointment.status == "DA_KHAM" %}
+{# Kê thuốc không bắt buộc. Ca không cần thuốc chỉ cần quay về danh sách khám. #}
+<p class="mt-3 mb-2">Lần khám này có cần cấp thuốc cho bệnh nhân không?</p>
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-dark" href="{{ url_for('prescription', appointment_id=appointment.code) }}">Kê thuốc</a>
+    <a class="btn btn-outline-dark" href="{{ url_for('appointments') }}">Không kê thuốc – về danh sách khám</a>
+</div>
 {% else %}
 <p class="alert alert-warning mt-3" role="alert">
     Phiếu {{ saved_treatment.id }} đã được lưu nhưng lịch vẫn đang khám. Vui lòng đối chiếu trạng thái lịch trước khi kê thuốc.
