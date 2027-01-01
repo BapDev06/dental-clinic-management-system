@@ -31,6 +31,9 @@ login.login_message = None
 
 @login.user_loader
 def load_user(account_id):
+    # Trang báo lỗi CSDL không truy vấn lại tài khoản, tránh lỗi lặp lần nữa.
+    if g.get("loi_csdl"):
+        return None
     return dao.load_account(account_id)
 
 
@@ -202,6 +205,18 @@ def access_error(error):
         "errors/access.html", code=error.code, back_url=url_for(endpoint), back_label=label,
         **tokens,
     ), error.code
+
+
+@app.errorhandler(SQLAlchemyError)
+def database_error(error):
+    # Nhận các lỗi CSDL mà route chưa tự bắt, kể cả lỗi trong load_user.
+    # Chi tiết lỗi chỉ ghi ở terminal, không đưa lên màn hình.
+    current_app.logger.error("Lỗi cơ sở dữ liệu", exc_info=error)
+    g.loi_csdl = True
+    return render_template(
+        "errors/database.html",
+        la_bao_cao=request.endpoint == "manager_revenue",
+    ), 503
 
 
 def validate_doctor_form():
@@ -563,15 +578,25 @@ def manager_revenue():
         abort(403)
 
     # Ô chọn tháng của HTML gửi giá trị dạng "2026-11".
-    thang = request.args.get("thang", date.today().strftime("%Y-%m"))
+    # Khi không có tháng, dùng tháng hiện tại theo giờ Việt Nam.
+    thang_nay = clinic_date().replace(day=1)
+    thang = request.args.get("thang") or thang_nay.strftime("%Y-%m")
     ma_bac_si = request.args.get("ma_bac_si", "")
+    loi_thang = None
 
     try:
         dau_thang = datetime.strptime(thang, "%Y-%m").date()
         so_ngay = monthrange(dau_thang.year, dau_thang.month)[1]
         dau_thang_sau = dau_thang + timedelta(days=so_ngay)
     except (ValueError, OverflowError):
-        abort(400, description="Tháng báo cáo không hợp lệ.")
+        # Tháng sai thì báo ngay trên trang và quay về tháng hiện tại.
+        loi_thang = "Tháng báo cáo không hợp lệ. Đang hiển thị tháng hiện tại."
+        dau_thang = thang_nay
+        so_ngay = monthrange(dau_thang.year, dau_thang.month)[1]
+        dau_thang_sau = dau_thang + timedelta(days=so_ngay)
+
+    # Đưa về đúng dạng "2026-01" để ô chọn tháng hiển thị được.
+    thang = dau_thang.isoformat()[:7]
 
     # Hàm lấy danh sách bác sĩ đã có sẵn trong dao.py của nhóm.
     ds_bac_si = dao.load_doctors_with_name()
@@ -633,6 +658,7 @@ def manager_revenue():
     return render_template(
         "manager/revenue.html",
         thang=thang,
+        loi_thang=loi_thang,
         ma_bac_si=ma_bac_si,
         ds_bac_si=ds_bac_si,
         nhan_ngay=nhan_ngay,
