@@ -62,7 +62,7 @@ Ngoài ra, hệ thống có đăng ký và đăng nhập theo vai trò, bệnh n
 - [x] Thiết kế sơ đồ, cơ sở dữ liệu và mockup giao diện.
 - [x] Lập trình chức năng cho bốn vai trò và tạo dữ liệu mẫu.
 - [x] Tích hợp các phần của nhóm.
-- [ ] Hoàn thiện báo cáo, slide và demo.
+- [x] Hoàn thiện báo cáo, slide và demo.
 
 ## Cấu trúc và tài liệu
 
