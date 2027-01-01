@@ -1,3 +1,5 @@
+-- database/schema_nha_khoa.sql — Tạo cơ sở dữ liệu MySQL và 16 bảng nghiệp vụ cùng các ràng buộc dữ liệu.
+
 CREATE DATABASE IF NOT EXISTS dental_clinic_db 
 CHARACTER SET utf8mb4 
 COLLATE utf8mb4_unicode_ci;
@@ -90,26 +92,30 @@ CREATE TABLE lich_kham (
     gioKham TIME NOT NULL,
     trangThai ENUM('CHO_XAC_NHAN', 'DA_XAC_NHAN', 'CHO_KHAM', 'DANG_KHAM', 'DA_KHAM', 'DA_HUY') NOT NULL DEFAULT 'CHO_XAC_NHAN',
     maBN VARCHAR(20) NOT NULL,
-    maDV VARCHAR(20) NOT NULL,
-    maBS VARCHAR(20) NULL,
     maThuNgan VARCHAR(20) NULL,
     FOREIGN KEY (maBN) REFERENCES benh_nhan(maBN),
-    FOREIGN KEY (maDV) REFERENCES dich_vu(maDV),
-    FOREIGN KEY (maBS) REFERENCES bac_si(maNV),
     FOREIGN KEY (maThuNgan) REFERENCES thu_ngan(maNV)
 );
 
--- 8. Bảng Thông báo xác nhận
-CREATE TABLE thong_bao_xac_nhan (
-    maTB VARCHAR(20) PRIMARY KEY,
-    noiDung TEXT NOT NULL,
-    kenhGui VARCHAR(50),
-    ngayGui DATE,
-    maLK VARCHAR(20) NOT NULL UNIQUE,
-    FOREIGN KEY (maLK) REFERENCES lich_kham(maLK) ON DELETE CASCADE
+-- 8. Bảng liên kết Lịch khám - Dịch vụ (Quan hệ N-N)
+CREATE TABLE lich_kham_dich_vu (
+    maLK VARCHAR(20) NOT NULL,
+    maDV VARCHAR(20) NOT NULL,
+    PRIMARY KEY (maLK, maDV),
+    FOREIGN KEY (maLK) REFERENCES lich_kham(maLK) ON DELETE CASCADE,
+    FOREIGN KEY (maDV) REFERENCES dich_vu(maDV)
 );
 
--- 9. Bảng Phiếu điều trị
+-- 9. Bảng liên kết Lịch khám - Bác sĩ (Quan hệ N-N)
+CREATE TABLE lich_kham_bac_si (
+    maLK VARCHAR(20) NOT NULL,
+    maBS VARCHAR(20) NOT NULL,
+    PRIMARY KEY (maLK, maBS),
+    FOREIGN KEY (maLK) REFERENCES lich_kham(maLK) ON DELETE CASCADE,
+    FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
+);
+
+-- 10. Bảng Phiếu điều trị
 CREATE TABLE phieu_dieu_tri (
     maPhieuDT VARCHAR(20) PRIMARY KEY,
     chanDoan TEXT,
@@ -121,7 +127,7 @@ CREATE TABLE phieu_dieu_tri (
     FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
 );
 
--- 10. Bảng Chi tiết điều trị (Quan hệ N-N giữa Phiếu điều trị và Dịch vụ)
+-- 11. Bảng Chi tiết điều trị (Quan hệ N-N giữa Phiếu điều trị và Dịch vụ)
 CREATE TABLE chi_tiet_dieu_tri (
     maPhieuDT VARCHAR(20),
     maDV VARCHAR(20),
@@ -133,7 +139,7 @@ CREATE TABLE chi_tiet_dieu_tri (
     FOREIGN KEY (maDV) REFERENCES dich_vu(maDV)
 );
 
--- 11. Bảng Phiếu kê thuốc
+-- 12. Bảng Phiếu kê thuốc
 CREATE TABLE phieu_ke_thuoc (
     maPhieuKT VARCHAR(20) PRIMARY KEY,
     ngayKe DATE NOT NULL,
@@ -144,7 +150,7 @@ CREATE TABLE phieu_ke_thuoc (
     FOREIGN KEY (maBS) REFERENCES bac_si(maNV)
 );
 
--- 12. Bảng Chi tiết kê thuốc (Quan hệ hợp thành từ Phiếu kê thuốc và Thuốc)
+-- 13. Bảng Chi tiết kê thuốc (Quan hệ hợp thành từ Phiếu kê thuốc và Thuốc)
 CREATE TABLE chi_tiet_ke_thuoc (
     maPhieuKT VARCHAR(20),
     maThuoc VARCHAR(20),
@@ -158,7 +164,7 @@ CREATE TABLE chi_tiet_ke_thuoc (
     FOREIGN KEY (maThuoc) REFERENCES thuoc(maThuoc)
 );
 
--- 13. Bảng Phiếu hóa đơn thanh toán
+-- 14. Bảng Phiếu hóa đơn thanh toán
 CREATE TABLE phieu_hoa_don_thanh_toan (
     maPhieuHDTT VARCHAR(20) PRIMARY KEY,
     ngayLap DATE NOT NULL,

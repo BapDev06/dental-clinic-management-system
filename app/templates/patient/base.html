@@ -1,0 +1,8 @@
+{# Các liên kết riêng của bệnh nhân trong bố cục chung. #}
+{% extends "layout/clinic.html" %}
+
+{% set nav_items = [
+    ("Đặt lịch khám", url_for("book_appointment"), request.endpoint == "book_appointment"),
+    ("Tra cứu lịch", url_for("appointment_history"), request.endpoint == "appointment_history"),
+    ("Thanh toán", url_for("payment"), request.endpoint == "payment")
+] %}

@@ -1,0 +1,27 @@
+{# Dùng chung cho lỗi phân quyền và đường dẫn không tìm thấy. #}
+{% extends "layout/clinic.html" %}
+{% set nav_items = [(back_label, back_url, false)] %}
+{% set heading = "Không có quyền truy cập" if code == 403 else "Không tìm thấy trang" %}
+
+{% block title %}{{ code }} · {{ heading }} · Nha Khoa TNT{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4 py-md-5">
+    <div class="col-12 col-md-9 col-lg-7 col-xl-6">
+        <section class="bg-white border rounded-3 shadow-sm p-4 p-md-5 text-center" aria-labelledby="error-title">
+            <p class="text-secondary fw-semibold mb-2">Lỗi {{ code }}</p>
+            <h1 class="h3 fw-bold mb-3" id="error-title">{{ heading }}</h1>
+            <p class="text-secondary mb-4">
+                {% if code == 403 %}
+                    Tài khoản của bạn không được phép sử dụng chức năng này.
+                {% elif request.view_args and 'appointment_id' in request.view_args %}
+                    Không tìm thấy lịch khám hoặc phiếu này trong danh sách bạn phụ trách.
+                {% else %}
+                    Đường dẫn có thể đã thay đổi. Vui lòng kiểm tra lại địa chỉ trang.
+                {% endif %}
+            </p>
+            <a class="btn btn-dark px-4" href="{{ back_url }}">Quay lại {{ back_label }}</a>
+        </section>
+    </div>
+</div>
+{% endblock %}

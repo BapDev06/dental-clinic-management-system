@@ -1,0 +1,27 @@
+{# Điều hướng chung cho danh sách khám, phiếu điều trị và phiếu kê thuốc. #}
+{% extends "layout/clinic.html" %}
+
+{% macro format_price(value) -%}
+    {{ "{:,.2f}".format(value).rstrip("0").rstrip(".").replace(",", " ").replace(".", ",").replace(" ", ".") }} ₫
+{%- endmacro -%}
+
+{# Từ danh sách, dẫn tới các ca đã lưu. Khi mở phiếu, giữ đúng mã lịch của ca. #}
+{% set on_list = request.endpoint == "appointments" %}
+{% set on_treatment = request.endpoint in ("treatment", "save_treatment") %}
+{% if on_list %}
+    {% set treatment_link = "#completed-appointments" if completed_appointments else none %}
+    {% set prescription_link = treatment_link %}
+{% else %}
+    {% set treatment_link = url_for("treatment", appointment_id=appointment.code) %}
+    {% set prescription_link = url_for("prescription", appointment_id=appointment.code) if not on_treatment or (saved_treatment and appointment.status == "DA_KHAM") else none %}
+{% endif %}
+{% set nav_items = [
+    ("Danh sách chờ khám", url_for("appointments"), on_list),
+    ("Phiếu điều trị", treatment_link, on_treatment),
+    ("Phiếu kê thuốc", prescription_link, request.endpoint in ("prescription", "save_prescription"))
+] %}
+
+{% block page_heading %}
+<p class="text-secondary small mt-2 mb-1">Bác sĩ · {{ doctor_name }}</p>
+<h1 class="h2 fw-bold text-dark mb-4" id="doctor-page-title">{{ self.title() }}{% if saved_prescription %} — {{ saved_prescription.id }}{% elif saved_treatment %} — {{ saved_treatment.id }}{% endif %}</h1>
+{% endblock %}
