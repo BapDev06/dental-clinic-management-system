@@ -5,6 +5,10 @@
 {% block content %}
     <h1 class="h3">Báo cáo doanh thu</h1>
 
+    {% if loi_thang %}
+        <div class="alert alert-warning" role="alert">{{ loi_thang }}</div>
+    {% endif %}
+
     <!-- Phần 1: quản lý chọn điều kiện rồi bấm Xem báo cáo. -->
     <form method="get" class="row g-3 align-items-end mb-4">
         <div class="col-md-3">
