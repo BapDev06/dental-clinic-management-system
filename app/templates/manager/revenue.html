@@ -80,7 +80,9 @@
                 <div style="height: 280px;">
                     <canvas id="bieuDoDoanhThu"
                             role="img"
-                            aria-label="Biểu đồ doanh thu từng ngày trong tháng">
+                            aria-label="Biểu đồ doanh thu từng ngày trong tháng"
+                            data-nhan-ngay='{{ nhan_ngay | tojson }}'
+                            data-doanh-thu='{{ doanh_thu_trieu | tojson }}'>
                     </canvas>
                 </div>
             </div>
@@ -168,12 +170,12 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
 
     <script>
-        // Python gửi sang hai danh sách cùng thứ tự.
-        // Ví dụ: ngày [1, 2, 3] tương ứng tiền triệu [0.33, 0, 0.7799].
-        const nhanNgay = {{ nhan_ngay | tojson }};
-        const doanhThu = {{ doanh_thu_trieu | tojson }};
-
         const khungVe = document.getElementById("bieuDoDoanhThu");
+
+        // Python gửi sang hai danh sách cùng thứ tự qua thuộc tính data-* của canvas.
+        // Ví dụ: ngày [1, 2, 3] tương ứng tiền triệu [0.33, 0, 0.7799].
+        const nhanNgay = JSON.parse(khungVe.dataset.nhanNgay);
+        const doanhThu = JSON.parse(khungVe.dataset.doanhThu);
 
         new Chart(khungVe, {
             type: "bar", // Vẽ biểu đồ cột
