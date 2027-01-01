@@ -8,70 +8,77 @@ Website hỗ trợ đặt lịch khám, ghi nhận điều trị, kê thuốc, l
 
 | Họ và tên | MSSV | Phụ trách chính |
 | --- | --- | --- |
-| Ngô Nhật Tuấn | 2451052277 | Điều phối, nền tảng Flask, tài khoản và phân quyền, danh mục dịch vụ, báo cáo doanh thu và tích hợp |
-| Lương Thanh Tuấn | 2451052276 | Bệnh nhân, thông tin bác sĩ, đặt lịch, hóa đơn và thanh toán |
-| Lê Nhân Nghĩa | 2451052165 | Phiếu điều trị, chỉ định dịch vụ, danh mục thuốc và kê thuốc |
+| Ngô Nhật Tuấn | 2451052277 | Bác sĩ: danh sách khám, phiếu điều trị, kê thuốc. Nền tảng Flask và tích hợp |
+| Lương Thanh Tuấn | 2451052276 | Bệnh nhân: đặt lịch trực tuyến, tra cứu và hủy lịch, trang thanh toán |
+| Lê Nhân Nghĩa | 2451052165 | Thu ngân: quản lý lịch, đặt lịch tại quầy, hóa đơn. Quản lý: báo cáo doanh thu |
 
-Mỗi thành viên phụ trách phân tích, thiết kế, lập trình, kiểm thử và viết tài liệu.
+Bảng trên chia theo chức năng lập trình. Mockup, sơ đồ, đặc tả và kiểm thử do cả nhóm cùng thực hiện.
 
 - **Giảng viên hướng dẫn:** ThS. Nguyễn Trung Hậu.
 - **Lớp / học kỳ:** DH24IT01 / Học kỳ 1 2026–2027.
 
 ## Công nghệ
 
-- **Backend:** Python, Flask, Flask-SQLAlchemy.
-- **Cơ sở dữ liệu:** MySQL, kết nối qua PyMySQL.
-- **Frontend dự kiến:** HTML, CSS, JavaScript.
+- **Backend:** Python, Flask, Flask-Login, Flask-SQLAlchemy.
+- **Cơ sở dữ liệu:** MySQL 8, kết nối qua PyMySQL.
+- **Frontend:** HTML/Jinja, CSS, JavaScript, Bootstrap 5 và Chart.js. Hai thư viện giao diện tải từ CDN nên trình duyệt cần có Internet.
 - **Quản lý mã nguồn:** Git, GitHub.
 
 Các phiên bản thư viện được ghi trong [`requirements.txt`](requirements.txt).
 
-## Phạm vi chức năng
+## Chức năng
 
-| Chức năng | Nội dung |
-| --- | --- |
-| Đặt lịch khám | Bệnh nhân đặt trực tuyến, chọn ngày giờ và một hoặc nhiều dịch vụ cho cùng một mã lịch. Nếu bệnh nhân không chọn bác sĩ, hệ thống tìm bác sĩ còn lịch trống. |
-| Lập phiếu điều trị | Ghi chẩn đoán, hướng điều trị và các dịch vụ thực hiện. |
-| Kê thuốc | Ghi thuốc, liều dùng, đơn vị và số ngày; kiểm tra hạn sử dụng và danh mục được phép. |
-| Hóa đơn và thanh toán | Tổng hợp tiền dịch vụ, thuốc, VAT 10% theo đề bài và tổng thanh toán. |
-| Báo cáo doanh thu | Thống kê theo ngày hoặc bác sĩ; lọc tháng/bác sĩ và hiển thị biểu đồ cột. |
+Năm chức năng chính có đặc tả chi tiết trong [`Đặc tả 5 chức năng chính.docx`](The%20Diagrams/Đặc%20tả%205%20chức%20năng%20chính.docx):
 
-**Vai trò:** Bệnh nhân, Bác sĩ, Thu ngân và Quản lý. Quyền chi tiết và quy định nghiệp vụ được quản lý trong tài liệu phân tích yêu cầu.
+| Mã | Chức năng | Nội dung |
+| --- | --- | --- |
+| UC01 | Đặt lịch khám | Bệnh nhân đặt trực tuyến, chọn ngày giờ và một hoặc nhiều dịch vụ. Nếu không chọn bác sĩ, hệ thống tìm bác sĩ còn lịch trống. |
+| UC02 | Lập hóa đơn | Thu ngân lập hóa đơn gồm tiền dịch vụ, tiền thuốc và VAT 10%, sau đó xác nhận thanh toán tiền mặt hoặc chuyển khoản. |
+| UC03 | Lập phiếu điều trị | Bác sĩ ghi chẩn đoán, hướng điều trị, ghi chú và các dịch vụ thực hiện. |
+| UC04 | Kê thuốc | Bác sĩ ghi thuốc, liều dùng, số ngày và số lượng. Hệ thống kiểm tra hạn sử dụng và danh mục được phép kê. |
+| UC05 | Báo cáo doanh thu | Quản lý xem doanh thu đã thu theo từng ngày trong tháng, lọc theo bác sĩ, kèm biểu đồ. |
+
+Ngoài ra, hệ thống có đăng ký và đăng nhập theo vai trò, bệnh nhân tra cứu và hủy lịch, thu ngân duyệt lịch, tiếp nhận bệnh nhân và đặt lịch tại quầy.
+
+### Luồng xử lý một lần khám
+
+1. Bệnh nhân đặt lịch trực tuyến, lịch ở trạng thái **Chờ xác nhận**. Lịch đặt tại quầy được xác nhận ngay.
+2. Thu ngân duyệt lịch, sau đó tiếp nhận bệnh nhân vào đúng ngày hẹn.
+3. Bác sĩ gọi khám, lưu phiếu điều trị và kê thuốc nếu cần.
+4. Thu ngân lập hóa đơn rồi xác nhận thanh toán.
+5. Quản lý xem các hóa đơn đã thanh toán trong báo cáo doanh thu.
+
+### Quy định chính
+
+- Mỗi bác sĩ nhận tối đa 5 lịch mỗi ngày và không có hai lịch trùng giờ.
+- Bệnh nhân chỉ hủy được lịch của mình khi lịch còn chờ xác nhận.
+- Mỗi lịch khám có tối đa một phiếu điều trị; mỗi phiếu điều trị có tối đa một phiếu kê thuốc và một hóa đơn.
+- Không thể kê thuốc sau khi thu ngân đã lập hóa đơn.
+- Mã QR ở trang thanh toán chỉ để minh họa. Hệ thống không kết nối cổng thanh toán; thu ngân là người xác nhận đã thu tiền.
 
 ## Tiến độ
 
-Nhóm đang phân tích, thiết kế và chuẩn bị nền tảng ứng dụng.
-
-- [x] Tạo repository và tài liệu làm việc chung.
-- [x] Khởi tạo khung Flask, tạo CSDL trống và kiểm tra kết nối MySQL.
-- [x] Xác nhận môi trường chạy được trên cả ba máy.
-- [x] Chốt yêu cầu, quy định nghiệp vụ, Use Case và bốn đặc tả chính.
-- [x] Hoàn thiện Sequence, Activity, sơ đồ lớp và lược đồ CSDL quan hệ.
-- [x] Thiết kế mockup và mô tả xử lý màn hình.
-- [ ] Lập trình chức năng, tạo dữ liệu mẫu và kiểm thử tích hợp.
+- [x] Phân tích yêu cầu, Use Case và đặc tả năm chức năng chính.
+- [x] Thiết kế sơ đồ, cơ sở dữ liệu và mockup giao diện.
+- [x] Lập trình chức năng cho bốn vai trò và tạo dữ liệu mẫu.
+- [x] Tích hợp các phần của nhóm.
 - [ ] Hoàn thiện báo cáo, slide và demo.
 
 ## Cấu trúc và tài liệu
 
 | Đường dẫn | Nội dung |
 | --- | --- |
-| [`app/`](app/) | Ứng dụng Flask, gồm cấu hình MySQL, route, giao diện và tài nguyên tĩnh. |
-| [`database/schema_nha_khoa.sql`](database/schema_nha_khoa.sql) | Script tạo CSDL và các bảng nghiệp vụ. |
-| [`database/seed_nha_khoa.sql`](database/seed_nha_khoa.sql) | Dữ liệu demo cho 17 bảng. Trình nhập Python tạo bản băm rồi chạy file này. |
-| [`docs/`](docs/) | Mockup giao diện và tài liệu mô tả xử lý màn hình. |
-| [`The Diagrams/`](The%20Diagrams/) | Các file sơ đồ của nhóm. |
-
-### Thư mục phát triển
-
-| Thư mục | Lưu gì và dùng để làm gì |
-| --- | --- |
-| [`app/models/`](app/models/) | Model SQLAlchemy ánh xạ bảng và quan hệ trong MySQL, chẳng hạn bệnh nhân, lịch khám, phiếu điều trị và hóa đơn. |
-| [`app/index.py`](app/index.py) | Khai báo route bằng `@app.route(...)` trên ứng dụng Flask được tạo trong `app/__init__.py`. Các route nhận yêu cầu, kiểm tra quyền và gọi phần xử lý nghiệp vụ. |
-| [`app/services/`](app/services/) | Kiểm tra trùng giờ và giới hạn 5 lịch mỗi bác sĩ mỗi ngày, xử lý phiếu điều trị và kiểm tra đơn thuốc trước khi lưu. |
-| [`app/templates/`](app/templates/) | Mẫu HTML/Jinja mà Flask dùng để hiển thị website. Các màn hình danh sách khám, quản lý lịch và tra cứu lịch có thể đặt trong nhóm lịch khám, còn phiếu điều trị có nhóm riêng. |
-| [`app/static/`](app/static/) | CSS, JavaScript và ảnh được phục vụ trực tiếp cho trình duyệt. |
-| [`docs/mockups/`](docs/mockups/) | Bản thiết kế giao diện và mô tả xử lý từng màn hình để đưa vào báo cáo, gồm thao tác của người dùng, dữ liệu cần kiểm tra và cách hiển thị kết quả hoặc lỗi. |
-| [`tests/`](tests/) | Kiểm thử phân quyền, điều kiện gọi khám, lưu thông tin bệnh nhân và dữ liệu kê thuốc bằng SQLite trong bộ nhớ. |
+| [`app/index.py`](app/index.py) | Route đăng nhập, đăng ký, bác sĩ, thu ngân và quản lý. |
+| [`app/partient.py`](app/partient.py) | Route của bệnh nhân. |
+| [`app/dao.py`](app/dao.py) | Truy vấn và cập nhật dữ liệu. |
+| [`app/models/`](app/models/) | Model SQLAlchemy ánh xạ các bảng MySQL. |
+| [`app/services/`](app/services/) | Xử lý đặt lịch, phiếu điều trị và kê thuốc. |
+| [`app/templates/`](app/templates/), [`app/static/`](app/static/) | Giao diện HTML/Jinja, CSS, JavaScript và hình ảnh. |
+| [`database/`](database/) | Script tạo 16 bảng, dữ liệu mẫu, trình nhập dữ liệu và [sơ đồ EER](database/EER%20Diagram.png). |
+| [`docs/mockups/`](docs/mockups/) | Mockup giao diện theo từng vai trò. |
+| [`The Diagrams/`](The%20Diagrams/) | Đặc tả và file Astah của các sơ đồ Use Case, Class, Component, Sequence, Activity. |
+| [`The Diagrams/image_diagram/`](The%20Diagrams/image_diagram/) | Ảnh xuất từ các sơ đồ trên. |
+| [`tests/`](tests/) | Kiểm thử tự động. |
 
 ## Cài đặt và chạy
 
@@ -82,7 +89,7 @@ Hướng dẫn cho **Windows và PowerShell**. Cần cài Git, Python và MySQL 
 Nếu chưa có dự án, chạy tại thư mục cha muốn lưu code:
 
 ```powershell
-git clone --branch dev https://github.com/BapDev06/dental-clinic-management-system.git
+git clone https://github.com/BapDev06/dental-clinic-management-system.git
 cd dental-clinic-management-system
 ```
 
@@ -90,8 +97,8 @@ Nếu đã clone, mở đúng thư mục dự án. Lưu hoặc commit thay đổ
 
 ```powershell
 git fetch origin
-git switch dev
-git pull --ff-only origin dev
+git switch main
+git pull --ff-only origin main
 ```
 
 ### 2. Tạo môi trường và cài thư viện
@@ -141,7 +148,7 @@ Bật MySQL Server. Tại thư mục gốc dự án, trong terminal đã kích h
 python -m database.import_seed
 ```
 
-Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn thiếu. Tài khoản MySQL cần có quyền tạo những mục chưa tồn tại. Khi terminal hiện tên database đích, hãy kiểm tra tên rồi nhập mật khẩu đăng nhập web dùng chung cho 19 tài khoản demo. Python băm mật khẩu và nhập dữ liệu cho 17 bảng trong một giao dịch.
+Lệnh này tạo database được đặt trong `DB_NAME` và các bảng còn thiếu. Tài khoản MySQL cần có quyền tạo những mục chưa tồn tại. Khi terminal hiện tên database đích, hãy kiểm tra tên rồi nhập mật khẩu đăng nhập web dùng chung cho 19 tài khoản demo. Python băm mật khẩu và nhập dữ liệu cho 16 bảng trong một giao dịch.
 
 Chỉ chạy lệnh trên khi thiết lập database trống. File `seed_nha_khoa.sql` cần biến `@seed_password_hash` do Python cung cấp trong cùng phiên MySQL, nên chạy riêng file này trong Workbench có thể khiến dữ liệu chỉ được nhập một phần.
 
@@ -155,7 +162,14 @@ python -m app.index
 
 Mở **http://127.0.0.1:5000** trên máy đang chạy để xem trang đăng nhập. Giữ terminal mở và nhấn **Ctrl+C** để dừng. Chế độ debug chỉ dùng khi phát triển cục bộ.
 
-Để kiểm tra luồng bác sĩ, chọn vai trò **Bác sĩ**, nhập `ngonhattuan` hoặc `bs.thanhtuan` và mật khẩu demo đã đặt ở bước 4.
+Đăng nhập bằng một tài khoản demo dưới đây, chọn đúng vai trò và dùng mật khẩu đã đặt ở bước 4:
+
+| Vai trò | Tài khoản demo |
+| --- | --- |
+| Bệnh nhân | `leha`, `luongthanhtuan` |
+| Bác sĩ | `ngonhattuan`, `bs.thanhtuan` |
+| Thu ngân | `lenhannghia`, `tn02` |
+| Quản lý | `luongnhatnghia` |
 
 ### 6. Chạy lại vào những lần sau
 
@@ -167,6 +181,16 @@ python -m app.index
 ```
 
 Không cần tạo lại môi trường hay database. Khi `requirements.txt` thay đổi, chạy lại lệnh cài thư viện.
+
+## Kiểm thử
+
+Sau khi cài thư viện và tạo `.env`, chạy tại thư mục gốc:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Các bài kiểm thử dùng SQLite trong bộ nhớ nên không thay đổi dữ liệu MySQL. Nội dung gồm phân quyền, điều kiện gọi khám, lưu thông tin bệnh nhân khi đặt lịch và dữ liệu kê thuốc.
 
 ## Làm việc nhóm
 
